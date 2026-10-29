@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    platform: linux/amd64 # no arm64 image exists; Apple Silicon runs it emulated
+    environment:
+      POSTGRES_DB: quitters
+      POSTGRES_USER: quitters
+      POSTGRES_PASSWORD: quitters
+    ports:
+      - "5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quitters -d quitters"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  db-data:
