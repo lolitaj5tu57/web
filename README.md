@@ -19,27 +19,111 @@ procrastination, revenge bedtime...) with peers and mentors who have already bea
 
 ## Setup
 
+### 1. Start Docker Desktop
+
+Open Docker Desktop and wait until the Docker Engine is running.
+
+### 2. Start the database
+
+From the project root directory:
+
 ```bash
-# 1. Start the database
 docker compose up -d
+```
 
-# 2. Start the backend (http://localhost:8080)
+Verify that PostgreSQL is running:
+
+```bash
+docker compose ps
+```
+
+The database runs in a Docker container. Its data is persisted in a Docker volume and is preserved when containers are stopped or restarted.
+
+### 3. Start the backend
+
+Open a new terminal:
+
+```bash
 cd backend
-./mvnw spring-boot:run
+```
 
-# 3. Start the frontend (http://localhost:5173)
+**Windows (PowerShell):**
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+**Linux/macOS:**
+
+```bash
+./mvnw spring-boot:run
+```
+
+Backend: http://localhost:8080
+
+Flyway automatically applies pending database migrations when the backend starts.
+
+### 4. Start the frontend
+
+Open another terminal:
+
+```bash
 cd frontend
+```
+
+Create the environment file:
+
+**Windows (PowerShell):**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+**Linux/macOS:**
+
+```bash
 cp .env.example .env
+```
+
+Install dependencies and start the development server:
+
+```bash
 npm install
 npm run dev
 ```
 
-## Database reset
+Frontend: http://localhost:5173
+
+### 5. Stopping the application
+
+Stop the frontend and backend using `Ctrl+C` in their respective terminals.
+
+Stop the database containers:
 
 ```bash
-docker compose down -v   # drops all data
-docker compose up -d     # empty database, schema is recreated on backend start
+docker compose stop
 ```
+
+Database data is preserved.
+
+To start the existing database containers again:
+
+```bash
+docker compose start
+```
+
+## Database reset
+
+To completely remove the database data and recreate the database from scratch:
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
+When the backend starts, Flyway recreates the database schema by applying the migrations.
+
+**Warning:** This operation permanently deletes persisted database data.
 
 ## Loading demo users
 
