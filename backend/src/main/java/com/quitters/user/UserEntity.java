@@ -1,4 +1,4 @@
-package com.quitters.entity;
+package com.quitters.user;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,7 +22,7 @@ public class UserEntity {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
-    @Column(nullable = false)
+    @Column(name = "name")
     private String name;
 
     @CreationTimestamp

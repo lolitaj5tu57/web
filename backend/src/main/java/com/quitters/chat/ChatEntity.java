@@ -1,4 +1,4 @@
-package com.quitters.entity;
+package com.quitters.chat;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

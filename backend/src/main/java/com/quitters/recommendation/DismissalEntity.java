@@ -1,4 +1,4 @@
-package com.quitters.entity;
+package com.quitters.recommendation;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
@@ -16,6 +16,10 @@ public class DismissalEntity {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    public DismissalEntity(Long userId, Long dismissedUserId) {
+        this.id = new DismissalId(userId, dismissedUserId);
+    }
 
     protected DismissalEntity() {
     }

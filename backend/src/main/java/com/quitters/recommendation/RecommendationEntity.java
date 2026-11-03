@@ -1,4 +1,4 @@
-package com.quitters.entity;
+package com.quitters.recommendation;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
@@ -14,7 +14,7 @@ public class RecommendationEntity {
     private RecommendationId id;
 
     @Column(nullable = false)
-    private Double score;
+    private double score;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

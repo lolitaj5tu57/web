@@ -1,7 +1,9 @@
-package com.quitters.entity;
+package com.quitters.connection;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -22,8 +24,9 @@ public class ConnectionEntity {
     @Column(name = "addressee_id", nullable = false)
     private Long addresseeId;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String status;
+    private ConnectionStatus status;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -52,11 +55,11 @@ public class ConnectionEntity {
         this.addresseeId = addresseeId;
     }
 
-    public String getStatus() {
+    public ConnectionStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(ConnectionStatus status) {
         this.status = status;
     }
 

@@ -1,4 +1,4 @@
-package com.quitters.entity;
+package com.quitters.bio;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,23 +18,25 @@ public class BioEntity {
     private Long cityId;
 
     @JdbcTypeCode(SqlTypes.ARRAY)
-    @Column(nullable = false, columnDefinition = "text[]")
+    @Column(name = "struggles", nullable = false, columnDefinition = "text[]")
     private String[] struggles = new String[0];
 
     @JdbcTypeCode(SqlTypes.ARRAY)
-    @Column(nullable = false, columnDefinition = "text[]")
+    @Column(name = "beaten", nullable = false, columnDefinition = "text[]")
     private String[] beaten = new String[0];
 
     @JdbcTypeCode(SqlTypes.ARRAY)
-    @Column(nullable = false, columnDefinition = "text[]")
+    @Column(name = "instead", nullable = false, columnDefinition = "text[]")
     private String[] instead = new String[0];
 
+    @Column(name = "chronotype")
     private String chronotype;
 
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(name = "check_in_styles", nullable = false, columnDefinition = "text[]")
     private String[] checkInStyles = new String[0];
 
+    @Column(name = "tone")
     private String tone;
 
     protected BioEntity() {
@@ -61,7 +63,9 @@ public class BioEntity {
     }
 
     public void setStruggles(String[] struggles) {
-        this.struggles = struggles;
+        this.struggles = struggles != null
+                ? struggles
+                : new String[0];
     }
 
     public String[] getBeaten() {
@@ -69,7 +73,9 @@ public class BioEntity {
     }
 
     public void setBeaten(String[] beaten) {
-        this.beaten = beaten;
+        this.beaten = beaten != null
+                ? beaten
+                : new String[0];
     }
 
     public String[] getInstead() {
@@ -77,7 +83,9 @@ public class BioEntity {
     }
 
     public void setInstead(String[] instead) {
-        this.instead = instead;
+        this.instead = instead != null
+                ? instead
+                : new String[0];
     }
 
     public String getChronotype() {
@@ -93,7 +101,9 @@ public class BioEntity {
     }
 
     public void setCheckInStyles(String[] checkInStyles) {
-        this.checkInStyles = checkInStyles;
+        this.checkInStyles = checkInStyles != null
+                ? checkInStyles
+                : new String[0];
     }
 
     public String getTone() {
