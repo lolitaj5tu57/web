@@ -1,4 +1,4 @@
-package com.quitters.config;
+package com.quitters.exception;
 
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
