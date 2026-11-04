@@ -1,4 +1,4 @@
-package com.quitters.config;
+package com.quitters.exception;
 
 import org.springframework.http.HttpStatus;
 
