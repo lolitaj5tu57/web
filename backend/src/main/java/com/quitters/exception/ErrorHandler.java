@@ -23,7 +23,6 @@ public class ErrorHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ErrorHandler.class);
 
-
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ErrorResponse> handleApi(ApiException e) {
         return respond(e.getStatus(), e.getCode(), e.getMessage());
@@ -74,7 +73,8 @@ public class ErrorHandler {
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Something went wrong");
     }
 
-    private static ResponseEntity<ErrorResponse> respond(HttpStatus status, String code, String message) {
+    private static ResponseEntity<ErrorResponse> respond(HttpStatus status, String code,
+            String message) {
         return ResponseEntity.status(status).body(new ErrorResponse(code, message));
     }
 }

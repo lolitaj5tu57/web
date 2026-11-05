@@ -15,15 +15,15 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(
-		@Valid @NotNull Jwt jwt,
-		@NotBlank String uploadsDir,
-		@NotBlank String corsOrigin
+        @Valid @NotNull Jwt jwt,
+        @NotBlank String uploadsDir,
+        @NotBlank String corsOrigin
 ) {
 
-	public record Jwt(
-			// HS256 needs a key of at least 256 bits (32 bytes)
-			@NotBlank @Size(min = 32) String secret,
-			@Min(1) long expirationMinutes
-	) {
-	}
+    public record Jwt(
+            // HS256 needs a key of at least 256 bits (32 bytes)
+            @NotBlank @Size(min = 32) String secret,
+            @Min(1) long expirationMinutes
+    ) {
+    }
 }

@@ -14,25 +14,25 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class CorsConfigTest {
 
-	@Autowired
-	MockMvc mockMvc;
+    @Autowired
+    MockMvc mockMvc;
 
-	@Test
-	void allowsFrontendOrigin() throws Exception {
-		mockMvc.perform(options("/me")
-						.header("Origin", "http://localhost:5173")
-						.header("Access-Control-Request-Method", "GET")
-						.header("Access-Control-Request-Headers", "Authorization"))
-				.andExpect(status().isOk())
-				.andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
-	}
+    @Test
+    void allowsFrontendOrigin() throws Exception {
+        mockMvc.perform(options("/me")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "Authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+    }
 
-	@Test
-	void rejectsOtherOrigins() throws Exception {
-		mockMvc.perform(options("/me")
-						.header("Origin", "http://evil.example")
-						.header("Access-Control-Request-Method", "GET"))
-				.andExpect(status().isForbidden())
-				.andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
-	}
+    @Test
+    void rejectsOtherOrigins() throws Exception {
+        mockMvc.perform(options("/me")
+                        .header("Origin", "http://evil.example")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
 }

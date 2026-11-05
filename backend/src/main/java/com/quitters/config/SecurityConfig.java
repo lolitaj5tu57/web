@@ -1,10 +1,9 @@
 package com.quitters.config;
 
-import java.io.IOException;
-
 import com.quitters.auth.JwtFilter;
 import com.quitters.auth.JwtService;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -20,14 +19,16 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 /**
  * Who may call what.
- * Public: /auth/** (register, login) and /ws (WebSocket handshake, the JWT is checked in the STOMP CONNECT frame).
+ * Public: /auth/** (register, login) and /ws (WebSocket handshake,
+ * the JWT is checked in the STOMP CONNECT frame).
  * Everything else needs "Authorization: Bearer <token>".
  */
 @Configuration
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService)
+            throws Exception {
         http
                 // uses the CorsConfigurationSource bean from CorsConfig
                 .cors(Customizer.withDefaults())
@@ -41,13 +42,16 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/**", "/ws", "/ws/**", "/error").permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(new JwtFilter(jwtService), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new JwtFilter(jwtService),
+                        UsernamePasswordAuthenticationFilter.class)
                 // same {error, message} JSON as ErrorHandler
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) ->
-                                writeError(res, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Login required"))
+                                writeError(res, HttpStatus.UNAUTHORIZED,
+                                        "UNAUTHORIZED", "Login required"))
                         .accessDeniedHandler((req, res, ex) ->
-                                writeError(res, HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied")));
+                                writeError(res, HttpStatus.FORBIDDEN,
+                                        "FORBIDDEN", "Access denied")));
         return http.build();
     }
 
@@ -57,8 +61,8 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    private static void writeError(HttpServletResponse res, HttpStatus status, String code, String message)
-            throws IOException {
+    private static void writeError(HttpServletResponse res, HttpStatus status,
+            String code, String message) throws IOException {
         res.setStatus(status.value());
         res.setContentType(MediaType.APPLICATION_JSON_VALUE);
         res.getWriter().write("{\"error\":\"" + code + "\",\"message\":\"" + message + "\"}");
