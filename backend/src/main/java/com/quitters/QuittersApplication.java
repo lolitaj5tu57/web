@@ -8,8 +8,8 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 @ConfigurationPropertiesScan
 public class QuittersApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(QuittersApplication.class, args);
-	}
+    public static void main(String[] args) {
+        SpringApplication.run(QuittersApplication.class, args);
+    }
 
 }
