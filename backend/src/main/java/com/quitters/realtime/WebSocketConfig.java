@@ -12,7 +12,8 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
  * Real-time connection: the browser opens one WebSocket to /ws and talks STOMP over it.
  *
  * Browser -> server: SEND to /app/... (e.g. /app/typing)
- * Server -> browser: pushes to /user/queue/... (e.g. /user/queue/messages), only that user receives it
+ * Server -> browser: pushes to /user/queue/... (e.g. /user/queue/messages),
+ * only that user receives it
  */
 @Configuration
 @EnableWebSocketMessageBroker
