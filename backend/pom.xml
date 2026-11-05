@@ -16,8 +16,9 @@
 	<properties>
 		<java.version>25</java.version>
 		<jjwt.version>0.12.6</jjwt.version>
+		<checkstyle.version>14.3.0</checkstyle.version>
 		<maven.checkstyle.plugin.configLocation>
-			https://raw.githubusercontent.com/mate-academy/style-guides/master/java/checkstyle.xml
+			${project.basedir}/checkstyle.xml
 		</maven.checkstyle.plugin.configLocation>
 	</properties>
 	<dependencies>
@@ -119,20 +120,22 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-checkstyle-plugin</artifactId>
-				<version>3.4.0</version>
-
+				<version>3.6.0</version>
+				<dependencies>
+					<dependency>
+						<groupId>com.puppycrawl.tools</groupId>
+						<artifactId>checkstyle</artifactId>
+						<version>${checkstyle.version}</version>
+					</dependency>
+				</dependencies>
 				<configuration>
-					<configLocation>
-						${maven.checkstyle.plugin.configLocation}
-					</configLocation>
-
+					<configLocation>${project.basedir}/checkstyle.xml</configLocation>
 					<consoleOutput>true</consoleOutput>
 					<failsOnError>true</failsOnError>
-					<linkXRef>false</linkXRef>
 				</configuration>
 				<executions>
 					<execution>
-						<phase>verify</phase>
+						<phase>validate</phase>
 						<goals>
 							<goal>check</goal>
 						</goals>
@@ -141,5 +144,4 @@
 			</plugin>
 		</plugins>
 	</build>
-
 </project>
