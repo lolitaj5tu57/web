@@ -31,3 +31,5 @@ app:
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:1440}
   uploads-dir: ${UPLOADS_DIR:./uploads}
   cors-origin: ${CORS_ORIGIN:http://localhost:5173}
+  # bonus: online status (GET /users/{id}/presence + /user/queue/presence); off by default
+  online-status: ${ONLINE_STATUS:false}
