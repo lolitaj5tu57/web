@@ -3,6 +3,7 @@ import { Layout } from './components/Layout'
 import { RedirectIfAuthenticated, RequireAuth, RequireCompleteProfile } from './components/RouteGuards'
 import { AuthProvider } from './context/AuthProvider'
 import { ComingSoonPage } from './pages/ComingSoonPage'
+import { EditProfilePage } from './pages/EditProfilePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -21,7 +22,7 @@ export default function App() {
           {/* Logged in */}
           <Route element={<RequireAuth />}>
             <Route element={<Layout />}>
-              <Route path="/profile" element={<ComingSoonPage title="My profile" />} />
+              <Route path="/profile" element={<EditProfilePage />} />
 
               {/* Locked until the profile is complete (decisions 2.4) */}
               <Route element={<RequireCompleteProfile />}>
