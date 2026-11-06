@@ -1,20 +1,43 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
-
-function Home() {
-  return (
-    <main className="container">
-      <h1>Quitters</h1>
-      <p>Find someone to quit with.</p>
-    </main>
-  )
-}
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Layout } from './components/Layout'
+import { RedirectIfAuthenticated, RequireAuth, RequireCompleteProfile } from './components/RouteGuards'
+import { AuthProvider } from './context/AuthProvider'
+import { ComingSoonPage } from './pages/ComingSoonPage'
+import { LoginPage } from './pages/LoginPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { RegisterPage } from './pages/RegisterPage'
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Home />} />
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Public: only for logged-out users */}
+          <Route element={<RedirectIfAuthenticated />}>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+          </Route>
+
+          {/* Logged in */}
+          <Route element={<RequireAuth />}>
+            <Route element={<Layout />}>
+              <Route path="/profile" element={<ComingSoonPage title="My profile" />} />
+
+              {/* Locked until the profile is complete (decisions 2.4) */}
+              <Route element={<RequireCompleteProfile />}>
+                <Route index element={<Navigate to="/recommendations" replace />} />
+                <Route path="/recommendations" element={<ComingSoonPage title="Discover" />} />
+                <Route path="/requests" element={<ComingSoonPage title="Requests" />} />
+                <Route path="/connections" element={<ComingSoonPage title="Connections" />} />
+                <Route path="/chats" element={<ComingSoonPage title="Chats" />} />
+                <Route path="/users/:id" element={<ComingSoonPage title="Profile" />} />
+              </Route>
+
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }
