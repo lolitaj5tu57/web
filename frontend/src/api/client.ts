@@ -86,3 +86,24 @@ function defaultMessage(status: number): string {
   if (status >= 500) return 'Something went wrong on the server. Please try again.'
   return 'Request failed.'
 }
+
+/**
+ * Loads an image that needs the JWT (profile pictures are private, so an
+ * <img src> alone cannot load them). Returns a Blob the caller turns into an
+ * object URL.
+ */
+export async function requestImage(url: string): Promise<Blob> {
+  const fullUrl = /^https?:/.test(url) ? url : `${BASE_URL}${url}`
+  const token = readToken()
+  const headers: Record<string, string> = {}
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  let response: Response
+  try {
+    response = await fetch(fullUrl, { headers })
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Could not load the picture.')
+  }
+  if (!response.ok) throw toApiError(response.status, undefined, token)
+  return response.blob()
+}
