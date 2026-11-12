@@ -268,8 +268,11 @@ Other rules:
 | A sends request to B | Only if B is currently recommended to A. Creates `PENDING` (A → B). |
 | B already sent a request to A, then A sends one to B | Auto-accept → `ACCEPTED`. |
 | B accepts | `ACCEPTED`. They can chat. |
+| A sends again (or is already connected) | Nothing changes, still `204`. |
 | B dismisses (declines) | Request deleted + dismissal (B → A). They never see each other again. |
 | A or B disconnects | Connection deleted + dismissal by the one who disconnected. They are not recommended to each other again, and the chat is no longer accessible (404) because they are not connected. Messages stay in the database. |
+
+Dismissing a request and disconnecting also delete any stored recommendation between the two, so from that moment neither can open the other's profile (404).
 
 Requests list (`GET /connection-requests`) returns ids of users who sent **me** a pending request, newest first. Each id can be opened as a profile (visibility rule 2).
 
@@ -300,11 +303,11 @@ Requests list (`GET /connection-requests`) returns ids of users who sent **me** 
 | `/user/queue/chats` | `{chatId, lastMessageAt, preview, unreadCount}` | Reorder chat list + update badge |
 | `/user/queue/unread` | `{total}` | Unread icon in the navbar |
 | `/user/queue/typing` | `{chatId, userId, typing}` | Extra: 💬 indicator |
-| `/user/queue/presence` | `{userId, online}` | Extra: online dot |
+| `/user/queue/presence` | `{id, online}` (same shape as `GET /users/{id}/presence`) | Extra: online dot |
 
 ### 8.4 Extras
 
-- **Online:** count open WebSocket sessions per user (several tabs = still online, closing one tab doesn't flicker). Online status is visible to anyone who can see the profile (section 6): the page loads it from `GET /users/{id}/presence`, and live changes are pushed to the user's connections (so the chat view, which is always between connected users, updates live).
+- **Online:** count open WebSocket sessions per user (several tabs = still online, closing one tab doesn't flicker). Online status is visible to anyone who can see the profile (section 6): the page loads it from `GET /users/{id}/presence`, and live changes are pushed to everyone who can see that user (recommended, pending request or connected, same rule as section 6). Off by default, turned on with `app.online-status` (env `ONLINE_STATUS=true`).
 - **Typing:** client sends to `/app/typing` `{chatId}` at most once every 2 s while typing. Recipient hides 💬 after 3 s without a new event, or immediately when the message arrives.
 
 ---
@@ -312,6 +315,15 @@ Requests list (`GET /connection-requests`) returns ids of users who sent **me** 
 ## 9. API contract
 
 All endpoints except `/auth/**` need `Authorization: Bearer <jwt>`. Errors are JSON: `{"error": "CODE", "message": "human text"}`.
+
+| Status | `error` | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | `@Valid` failed (wrong format, too short, too long) |
+| 400 | `PASSWORD_TOO_LONG` | password over 72 bytes (bcrypt limit; accents use 2 bytes) |
+| 401 | `UNAUTHORIZED` | no or invalid token, or wrong email/password on login |
+| 403 | `PROFILE_INCOMPLETE` | section 2.4 |
+| 404 | `NOT_FOUND` | missing, or not visible to you (section 6) |
+| 409 | `EMAIL_TAKEN` | register with an email that already exists |
 
 ### 9.1 Required by the brief (do not add or rename fields without telling the team)
 
@@ -343,11 +355,11 @@ All endpoints except `/auth/**` need `Authorization: Bearer <jwt>`. Errors are J
 | GET | `/users/{id}/presence` | `{id, online}` (extra) |
 | GET | `/cities` | city list for the dropdown |
 | POST | `/recommendations/{id}/dismiss` | `204` |
-| POST | `/connection-requests/{id}` | send request to user `id` |
+| POST | `/connection-requests/{id}` | send request to user `id` → `204` |
 | GET | `/connection-requests` | `[{id}]` incoming |
-| POST | `/connection-requests/{id}/accept` | |
-| POST | `/connection-requests/{id}/dismiss` | |
-| DELETE | `/connections/{id}` | disconnect |
+| POST | `/connection-requests/{id}/accept` | `204` |
+| POST | `/connection-requests/{id}/dismiss` | `204` |
+| DELETE | `/connections/{id}` | disconnect → `204` |
 | GET | `/chats` | `[{chatId, otherUserId, lastMessageAt, preview, unreadCount}]` newest first |
 | POST | `/chats/with/{userId}` | get or create → `{chatId}` |
 | GET | `/chats/{chatId}/messages?before=&limit=` | `{messages: [...], hasMore}` |
@@ -398,17 +410,19 @@ web/                          (repo: gitea.kood.tech/matheuspaulocosta/web)
       db/migration/V1__init.sql, V2__schema.sql
     src/main/java/com/quitters/
       QuittersApplication.java
-      config/                 SecurityConfig, JwtService, JwtFilter, CorsConfig, ErrorHandler
-      auth/                   AuthController, AuthService, DTOs
+      config/                 SecurityConfig, CorsConfig, AppProperties
+      exception/              ApiException, ErrorHandler, ErrorResponse
+      auth/                   AuthController, AuthService, JwtService, JwtFilter, DTOs
       user/                   UserController (/users), MeController (/me), entities, DTOs
       bio/                    enums, Bio entity, ProfileCompleteness
       picture/                PictureService, PictureController
       location/               City, CityController, LocationService (extra)
       access/                 AccessService (the visibility rule)
-      recommendation/         RecommendationService, Scoring, RecommendationController
-      connection/             ConnectionService, ConnectionController, Dismissal
+      recommendation/         RecommendationService, Scoring, RecommendationController, Dismissal
+      connection/             ConnectionService, ConnectionController
       chat/                   ChatService, ChatController, Message, events
-      realtime/               WebSocketConfig, StompAuthInterceptor, PresenceTracker
+      realtime/               WebSocketConfig, StompAuthenticationInterceptor, StompPrincipal,
+                              PresenceTracker, PresenceController (extra)
       seed/                   SeedRunner, SeedProfiles
     src/test/java/com/quitters/      tests per package
   frontend/
@@ -429,7 +443,7 @@ Backend libs (Spring Boot 4 starters): WebMVC, Security, Data JPA, Validation, W
 Note: Spring Boot 4 uses Jackson 3, while `jjwt-jackson` uses Jackson 2. Test JWT creation and parsing early in the auth task; if it causes trouble, switch to `jjwt-gson`.
 Frontend libs (already installed): React Router, `@stomp/stompjs`. Plain CSS, mobile first, one breakpoint at 768 px (bottom nav on mobile, sidebar on desktop).
 
-Config through `application.yml` with env overrides (defaults work without any env file): `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (32+ bytes) → `app.jwt.secret`, `JWT_EXPIRATION_MINUTES` (1440) → `app.jwt.expiration-minutes`, `UPLOADS_DIR` (`./uploads`) → `app.uploads-dir`, `CORS_ORIGIN` (`http://localhost:5173`) → `app.cors-origin`, `PORT` (8080).
+Config through `application.yml` with env overrides (defaults work without any env file): `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (32+ bytes) → `app.jwt.secret`, `JWT_EXPIRATION_MINUTES` (1440) → `app.jwt.expiration-minutes`, `UPLOADS_DIR` (`./uploads`) → `app.uploads-dir`, `CORS_ORIGIN` (`http://localhost:5173`) → `app.cors-origin`, `ONLINE_STATUS` (false) → `app.online-status`, `PORT` (8080).
 
 The root `.env.example` is only a reference: Spring Boot does not read a `.env` file by itself. The frontend `.env` (copied from `frontend/.env.example`) is read by Vite.
 
@@ -472,7 +486,7 @@ After seeding, run the "every user gets at least 1 recommendation" check from th
 - Keep the API exactly like section 9. If you need to change it, update this file in the same PR.
 - Java: one package per feature, controllers thin, logic in services. DTOs for every response (never return entities, so no field leaks by accident).
 - Frontend: all API calls go through `api/client.ts`; all types in `types/api.ts`.
-- No bonus features yet (for example a habit tracker or streaks). If we add one, it goes behind a flag (`app.features.<name>=false` by default) and must not change the default behavior.
+- No bonus features yet (for example a habit tracker or streaks). If we add one, it goes behind a flag (`app.<name>`, false by default, e.g. `app.online-status` / `ONLINE_STATUS`) and must not change the default behavior.
 
 ---
 
