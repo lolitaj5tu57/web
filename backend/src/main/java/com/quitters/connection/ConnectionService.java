@@ -104,18 +104,28 @@ public class ConnectionService {
                 .toList();
     }
 
+    /** True when we are connected (an accepted request, whoever sent it). Used by chat. */
+    @Transactional(readOnly = true)
+    public boolean areConnected(long me, long them) {
+        return acceptedConnection(me, them).isPresent();
+    }
+
     /**
      * Remove the connection, whoever sent the original request. Ends the chat too,
      * and the dismissal is recorded as mine (I am the one who disconnected).
      */
     @Transactional
     public void disconnect(long me, long them) {
-        ConnectionEntity connection = connections.findByRequesterIdAndAddresseeId(me, them)
-                .or(() -> connections.findByRequesterIdAndAddresseeId(them, me))
-                .filter(found -> found.getStatus() == ConnectionStatus.ACCEPTED)
+        ConnectionEntity connection = acceptedConnection(me, them)
                 .orElseThrow(ApiException::notFound);
         connections.delete(connection);
         dismiss(me, them);
+    }
+
+    private Optional<ConnectionEntity> acceptedConnection(long me, long them) {
+        return connections.findByRequesterIdAndAddresseeId(me, them)
+                .or(() -> connections.findByRequesterIdAndAddresseeId(them, me))
+                .filter(found -> found.getStatus() == ConnectionStatus.ACCEPTED);
     }
 
     /**
