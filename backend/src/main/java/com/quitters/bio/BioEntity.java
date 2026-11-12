@@ -42,6 +42,14 @@ public class BioEntity {
     protected BioEntity() {
     }
 
+    public BioEntity(Long userId) {
+        this.userId = userId;
+        this.struggles = new String[0];
+        this.beaten = new String[0];
+        this.instead = new String[0];
+        this.checkInStyles = new String[0];
+    }
+
     public Long getUserId() {
         return userId;
     }

@@ -20,7 +20,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 5MB
-      max-request-size: 5MB
+      max-request-size: 6MB # allow multipart overhead around a 5 MB image
 
 server:
   port: ${PORT:8080}

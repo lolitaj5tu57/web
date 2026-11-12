@@ -35,15 +35,7 @@ public class CityEntity {
         return name;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
     public Point getLocation() {
         return location;
-    }
-
-    public void setLocation(Point location) {
-        this.location = location;
     }
 }

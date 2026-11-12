@@ -1,9 +1,15 @@
 package com.quitters.bio;
 
+import com.quitters.access.AccessService;
 import com.quitters.bio.dto.BioResponse;
 import com.quitters.bio.dto.BioUpdateRequest;
+import com.quitters.bio.enums.CheckInStyle;
+import com.quitters.bio.enums.Chronotype;
+import com.quitters.bio.enums.Habit;
+import com.quitters.bio.enums.InsteadActivity;
+import com.quitters.bio.enums.Tone;
 import com.quitters.exception.ApiException;
-import com.quitters.user.UserRepository;
+import com.quitters.location.CityService;
 import java.util.HashSet;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -13,60 +19,55 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class BioService {
 
-    private static final Set<String> HABITS = Set.of(
-            "DOOMSCROLLING", "PROCRASTINATION", "REVENGE_BEDTIME", "BINGE_WATCHING",
-            "GAMING_MARATHONS", "PHONE_CHECKING", "IMPULSE_SHOPPING", "SNOOZE_BUTTON",
-            "SUGAR_SNACKING", "OVERTHINKING", "UNFINISHED_PROJECTS", "TAKEOUT_EVERY_NIGHT");
-    private static final Set<String> ACTIVITIES = Set.of(
-            "READING", "RUNNING", "GYM", "COOKING", "LEARNING_A_LANGUAGE", "DRAWING",
-            "MUSIC", "BOARD_GAMES", "HIKING", "JOURNALING", "SIDE_PROJECT",
-            "EARLY_MORNINGS", "MEDITATION", "CO_WORKING");
-    private static final Set<String> CHRONOTYPES = Set.of("EARLY_BIRD", "NIGHT_OWL", "FLEXIBLE");
-    private static final Set<String> CHECK_IN_STYLES = Set.of(
-            "DAILY_TEXTS", "WEEKLY_CALL", "CO_WORKING_SESSIONS");
-    private static final Set<String> TONES = Set.of(
-            "GENTLE_CHEERLEADER", "STRICT_DRILL_SERGEANT", "EITHER_WORKS");
-
     private final BioRepository bios;
     private final BioMapper bioMapper;
-    private final UserRepository users;
+    private final CityService cityService;
+    private final AccessService accessService;
 
-    public BioService(BioRepository bios, BioMapper bioMapper, UserRepository users) {
+    public BioService(BioRepository bios, BioMapper bioMapper, AccessService accessService,
+            CityService cityService) {
         this.bios = bios;
         this.bioMapper = bioMapper;
-        this.users = users;
+        this.accessService = accessService;
+        this.cityService = cityService;
     }
 
     @Transactional(readOnly = true)
     public BioResponse getBio(Long userId) {
         return bios.findById(userId)
-                .map(bioMapper::toResponse)
-                .orElseGet(() -> bioMapper.emptyResponse(userId));
+                .map(this::toResponse)
+                .orElseThrow(ApiException::notFound);
     }
 
     @Transactional(readOnly = true)
-    public BioResponse getUserBio(Long userId) {
-        if (!users.existsById(userId)) {
-            throw ApiException.notFound();
-        }
-        return getBio(userId);
+    public BioResponse getUserBio(Long viewerId, Long targetId) {
+        accessService.requireVisible(viewerId, targetId);
+        return getBio(targetId);
     }
 
     @Transactional
     public BioResponse updateBio(Long userId, BioUpdateRequest request) {
         validateOptions(request);
+        Long cityId = cityService.resolveCityId(request.city());
         BioEntity entity = bios.findById(userId).orElseGet(BioEntity::new);
-        bioMapper.updateEntity(request, userId, entity);
-        return bioMapper.toResponse(bios.save(entity));
+        bioMapper.updateEntity(request, userId, cityId, entity);
+        return toResponse(bios.save(entity));
     }
 
-    private static void validateOptions(BioUpdateRequest request) {
-        validateValues("struggles", request.struggles(), HABITS);
-        validateValues("beaten", request.beaten(), HABITS);
-        validateValues("instead", request.instead(), ACTIVITIES);
-        validateValues("checkInStyles", request.checkInStyles(), CHECK_IN_STYLES);
-        validateValue("chronotype", request.chronotype(), CHRONOTYPES);
-        validateValue("tone", request.tone(), TONES);
+    private BioResponse toResponse(BioEntity entity) {
+        String city = entity.getCityId() == null
+                ? null
+                : cityService.resolveCityName(entity.getCityId());
+        return bioMapper.toResponse(entity, city);
+    }
+
+    static void validateOptions(BioUpdateRequest request) {
+        validateValues("struggles", request.struggles(), Habit.class);
+        validateValues("beaten", request.beaten(), Habit.class);
+        validateValues("instead", request.instead(), InsteadActivity.class);
+        validateValues("checkInStyles", request.checkInStyles(), CheckInStyle.class);
+        validateValue("chronotype", request.chronotype(), Chronotype.class);
+        validateValue("tone", request.tone(), Tone.class);
 
         Set<String> overlap = new HashSet<>(request.struggles());
         overlap.retainAll(request.beaten());
@@ -76,7 +77,8 @@ public class BioService {
         }
     }
 
-    private static void validateValues(String field, Iterable<String> values, Set<String> allowed) {
+    private static <E extends Enum<E>> void validateValues(String field, Iterable<String> values,
+            Class<E> allowed) {
         Set<String> seen = new HashSet<>();
         for (String value : values) {
             validateValue(field, value, allowed);
@@ -87,9 +89,16 @@ public class BioService {
         }
     }
 
-    private static void validateValue(String field, String value, Set<String> allowed) {
-        if (!allowed.contains(value)) {
+    private static <E extends Enum<E>> void validateValue(String field, String value,
+            Class<E> allowed) {
+        try {
+            if (value != null) {
+                Enum.valueOf(allowed, value);
+                return;
+            }
+        } catch (IllegalArgumentException e) {
             throw ApiException.badRequest("INVALID_BIO", "Invalid value for " + field);
         }
+        throw ApiException.badRequest("INVALID_BIO", "Invalid value for " + field);
     }
 }

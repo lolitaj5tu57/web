@@ -26,8 +26,9 @@ public class BioController {
     }
 
     @GetMapping("/users/{userId}/bio")
-    public BioResponse getUserBio(@PathVariable Long userId) {
-        return bioService.getUserBio(userId);
+    public BioResponse getUserBio(@AuthenticationPrincipal Long viewerId,
+            @PathVariable Long userId) {
+        return bioService.getUserBio(viewerId, userId);
     }
 
     @PutMapping("/me/bio")

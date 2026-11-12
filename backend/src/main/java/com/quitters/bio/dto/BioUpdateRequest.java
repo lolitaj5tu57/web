@@ -8,14 +8,15 @@ import java.util.List;
 /** PUT /me/bio body; the user ID comes from the authenticated request. */
 public record BioUpdateRequest(
         @NotBlank String city,
-        @NotNull @Size(min = 1, max = 3) List<String> struggles,
-        @NotNull @Size(max = 12) List<String> beaten,
-        @NotNull @Size(min = 1, max = 5) List<String> instead,
+        @NotNull @Size(min = 1, max = 3) List<@NotNull String> struggles,
+        @Size(max = 12) List<@NotNull String> beaten,
+        @NotNull @Size(min = 1, max = 5) List<@NotNull String> instead,
         @NotBlank String chronotype,
-        @NotNull @Size(min = 1, max = 3) List<String> checkInStyles,
+        @NotNull @Size(min = 1, max = 3) List<@NotNull String> checkInStyles,
         @NotBlank String tone) {
 
     public BioUpdateRequest {
         city = city == null ? null : city.trim();
+        beaten = beaten == null ? List.of() : beaten;
     }
 }

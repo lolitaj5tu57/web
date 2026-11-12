@@ -24,6 +24,10 @@ public class ProfileEntity {
     protected ProfileEntity() {
     }
 
+    public ProfileEntity(Long userId) {
+        this.userId = userId;
+    }
+
     public Long getUserId() {
         return userId;
     }
