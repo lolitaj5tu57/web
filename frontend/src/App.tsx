@@ -6,7 +6,9 @@ import { ComingSoonPage } from './pages/ComingSoonPage'
 import { EditProfilePage } from './pages/EditProfilePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { RecommendationsPage } from './pages/RecommendationsPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { UserProfilePage } from './pages/UserProfilePage'
 
 export default function App() {
   return (
@@ -27,11 +29,11 @@ export default function App() {
               {/* Locked until the profile is complete (decisions 2.4) */}
               <Route element={<RequireCompleteProfile />}>
                 <Route index element={<Navigate to="/recommendations" replace />} />
-                <Route path="/recommendations" element={<ComingSoonPage title="Discover" />} />
+                <Route path="/recommendations" element={<RecommendationsPage />} />
                 <Route path="/requests" element={<ComingSoonPage title="Requests" />} />
                 <Route path="/connections" element={<ComingSoonPage title="Connections" />} />
                 <Route path="/chats" element={<ComingSoonPage title="Chats" />} />
-                <Route path="/users/:id" element={<ComingSoonPage title="Profile" />} />
+                <Route path="/users/:id" element={<UserProfilePage />} />
               </Route>
 
               <Route path="*" element={<NotFoundPage />} />
