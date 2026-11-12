@@ -1,6 +1,8 @@
 package com.quitters.connection;
 
 import com.quitters.exception.ApiException;
+import com.quitters.recommendation.DismissalEntity;
+import com.quitters.recommendation.DismissalRepository;
 import com.quitters.recommendation.RecommendationRepository;
 import java.util.List;
 import java.util.Objects;
@@ -15,19 +17,24 @@ import org.springframework.transaction.support.TransactionTemplate;
  * (unique index on the pair), and its status is PENDING (a request) or ACCEPTED (connected).
  * Every method takes the other user's id, never the row id.
  * Anything the caller is not part of answers 404, the same as "does not exist".
+ * Dismissing a request or disconnecting also records a dismissal, so the two users
+ * are never recommended to each other again (docs/decisions.md section 7).
  */
 @Service
 public class ConnectionService {
 
     private final ConnectionRepository connections;
     private final RecommendationRepository recommendations;
+    private final DismissalRepository dismissals;
     private final TransactionTemplate transaction;
 
     public ConnectionService(ConnectionRepository connections,
                              RecommendationRepository recommendations,
+                             DismissalRepository dismissals,
                              TransactionTemplate transaction) {
         this.connections = connections;
         this.recommendations = recommendations;
+        this.dismissals = dismissals;
         this.transaction = transaction;
     }
 
@@ -82,10 +89,11 @@ public class ConnectionService {
         pendingRequestFrom(them, me).setStatus(ConnectionStatus.ACCEPTED);
     }
 
-    /** Dismiss the request they sent me. They are not told, and can be recommended again. */
+    /** Dismiss the request they sent me. They are not told, and we never see each other again. */
     @Transactional
     public void dismissRequest(long me, long them) {
         connections.delete(pendingRequestFrom(them, me));
+        dismiss(me, them);
     }
 
     /** Everyone I am connected to, most recent first. */
@@ -96,7 +104,10 @@ public class ConnectionService {
                 .toList();
     }
 
-    /** Remove the connection, whoever sent the original request. Ends the chat too. */
+    /**
+     * Remove the connection, whoever sent the original request. Ends the chat too,
+     * and the dismissal is recorded as mine (I am the one who disconnected).
+     */
     @Transactional
     public void disconnect(long me, long them) {
         ConnectionEntity connection = connections.findByRequesterIdAndAddresseeId(me, them)
@@ -104,6 +115,19 @@ public class ConnectionService {
                 .filter(found -> found.getStatus() == ConnectionStatus.ACCEPTED)
                 .orElseThrow(ApiException::notFound);
         connections.delete(connection);
+        dismiss(me, them);
+    }
+
+    /**
+     * Record that I dismissed them, and drop any stored recommendation between us, so
+     * profile access (AccessService) ends now, not at the next recommendation refresh.
+     */
+    private void dismiss(long me, long them) {
+        if (!dismissals.existsByIdUserIdAndIdDismissedUserId(me, them)) {
+            dismissals.save(new DismissalEntity(me, them));
+        }
+        recommendations.deleteByIdUserIdAndIdRecommendedUserId(me, them);
+        recommendations.deleteByIdUserIdAndIdRecommendedUserId(them, me);
     }
 
     private ConnectionEntity pendingRequestFrom(long requester, long addressee) {

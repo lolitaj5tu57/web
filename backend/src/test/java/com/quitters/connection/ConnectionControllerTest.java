@@ -1,5 +1,6 @@
 package com.quitters.connection;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -7,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.quitters.auth.JwtService;
+import jakarta.persistence.EntityManager;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +35,9 @@ class ConnectionControllerTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    EntityManager entityManager;
 
     long mia;
     long tom;
@@ -137,6 +143,22 @@ class ConnectionControllerTest {
     }
 
     @Test
+    void dismissMeansTheyNeverSeeEachOtherAgain() throws Exception {
+        recommend(mia, tom);
+        recommend(tom, mia);
+        send(mia, tom);
+
+        as(tom, post("/connection-requests/" + mia + "/dismiss"));
+
+        assertDismissals("tom dismissed mia", tom, mia);
+        assertNoRecommendationsBetween(mia, tom);
+        // no longer recommended, so mia cannot ask again (and tom cannot ask mia)
+        send(mia, tom).andExpect(status().isNotFound());
+        send(tom, mia).andExpect(status().isNotFound());
+        assertIncoming(tom, "[]");
+    }
+
+    @Test
     void eitherUserCanDisconnect() throws Exception {
         recommend(mia, tom);
         send(mia, tom);
@@ -146,6 +168,20 @@ class ConnectionControllerTest {
         as(tom, delete("/connections/" + mia)).andExpect(status().isNoContent());
         assertConnections(mia, "[]");
         assertConnections(tom, "[]");
+    }
+
+    @Test
+    void disconnectIsRecordedAsADismissalByWhoeverDisconnected() throws Exception {
+        recommend(mia, tom);
+        recommend(tom, mia);
+        send(mia, tom);
+        as(tom, post("/connection-requests/" + mia + "/accept"));
+
+        as(mia, delete("/connections/" + tom)).andExpect(status().isNoContent());
+
+        assertDismissals("mia disconnected, so the dismissal is mia's", mia, tom);
+        assertNoRecommendationsBetween(mia, tom);
+        send(tom, mia).andExpect(status().isNotFound());
     }
 
     @Test
@@ -192,6 +228,22 @@ class ConnectionControllerTest {
     long createUser(String email) {
         return jdbc.queryForObject("INSERT INTO users (email, password_hash)"
                 + " VALUES (?, 'x') RETURNING id", Long.class, email);
+    }
+
+    /** Exactly one dismissal between the two users, and it is from -> to. */
+    void assertDismissals(String why, long from, long to) {
+        entityManager.flush(); // the test never commits, so write pending changes before SQL
+        List<String> rows = jdbc.queryForList("SELECT user_id || '->' || dismissed_user_id"
+                + " FROM dismissals WHERE user_id IN (?, ?)", String.class, from, to);
+        assertEquals(List.of(from + "->" + to), rows, why);
+    }
+
+    void assertNoRecommendationsBetween(long a, long b) {
+        entityManager.flush();
+        Integer count = jdbc.queryForObject("SELECT count(*) FROM recommendations"
+                        + " WHERE user_id IN (?, ?) AND recommended_user_id IN (?, ?)",
+                Integer.class, a, b, a, b);
+        assertEquals(0, count);
     }
 
     void recommend(long user, long recommended) {
