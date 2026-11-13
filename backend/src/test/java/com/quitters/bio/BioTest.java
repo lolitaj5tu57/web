@@ -17,7 +17,6 @@ import com.quitters.bio.dto.BioUpdateRequest;
 import com.quitters.exception.ApiException;
 import com.quitters.exception.ErrorHandler;
 import com.quitters.location.CityService;
-import com.quitters.user.UserRepository;
 import jakarta.validation.Validation;
 import java.util.Arrays;
 import java.util.List;
@@ -38,8 +37,29 @@ class BioTest {
 
     private final BioRepository bios = mock(BioRepository.class);
     private final CityService cities = mock(CityService.class);
+    private final AccessService accessService = mock(AccessService.class);
     private final BioService service = new BioService(
-            bios, new BioMapper(), mock(AccessService.class), cities);
+            bios, new BioMapper(), accessService, cities);
+
+    @Test
+    void invisibleBioReturns404BeforeReadingData() {
+        assertThatThrownBy(() -> service.getUserBio(2L, 1L))
+                .isInstanceOfSatisfying(ApiException.class,
+                        error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(accessService).canView(2L, 1L);
+        verifyNoInteractions(bios, cities);
+    }
+
+    @Test
+    void visibleBioIsReturnedAfterAccessCheck() {
+        when(accessService.canView(2L, 1L)).thenReturn(true);
+        BioEntity entity = new BioEntity(1L);
+        when(bios.findById(1L)).thenReturn(Optional.of(entity));
+
+        assertThat(service.getUserBio(2L, 1L).id()).isEqualTo(1L);
+        verify(accessService).canView(2L, 1L);
+        verify(bios).findById(1L);
+    }
 
     @Test
     void validUpdatePersistsAllFieldsAndReturnsResolvedCity() {
@@ -195,11 +215,8 @@ class BioTest {
 
     @Test
     void missingBioReturnsNotFoundForOwnAndPublicReads() {
-        BioRepository bios = mock(BioRepository.class);
-        UserRepository users = mock(UserRepository.class);
-        BioService service = new BioService(bios, new BioMapper(), mock(AccessService.class), mock(CityService.class));
         when(bios.findById(1L)).thenReturn(Optional.empty());
-        when(users.existsById(1L)).thenReturn(true);
+        when(accessService.canView(1L, 1L)).thenReturn(true);
 
         assertThatThrownBy(() -> service.getBio(1L))
                 .isInstanceOfSatisfying(ApiException.class,

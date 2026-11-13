@@ -35,7 +35,9 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public ProfileResponse getUserProfile(Long viewerId, Long targetId) {
-        accessService.requireVisible(viewerId, targetId);
+        if (viewerId == null || targetId == null || !accessService.canView(viewerId, targetId)) {
+            throw ApiException.notFound();
+        }
         return readProfile(targetId);
     }
 

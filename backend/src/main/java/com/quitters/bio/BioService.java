@@ -41,7 +41,9 @@ public class BioService {
 
     @Transactional(readOnly = true)
     public BioResponse getUserBio(Long viewerId, Long targetId) {
-        accessService.requireVisible(viewerId, targetId);
+        if (viewerId == null || targetId == null || !accessService.canView(viewerId, targetId)) {
+            throw ApiException.notFound();
+        }
         return getBio(targetId);
     }
 

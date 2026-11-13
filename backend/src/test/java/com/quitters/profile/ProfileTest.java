@@ -31,7 +31,7 @@ class ProfileTest {
     private final ConnectionRepository connections = mock(ConnectionRepository.class);
 
     private final AccessService accessService =
-            new AccessService(users, recommendations, connections);
+            new AccessService(recommendations, connections);
 
     private final ProfileService service =
             new ProfileService(profiles, new ProfileMapper(), users, accessService);

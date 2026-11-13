@@ -1,106 +1,74 @@
-
 package com.quitters.access;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.*;
-import com.quitters.connection.ConnectionRepository;
-import com.quitters.exception.ApiException;
-import com.quitters.recommendation.RecommendationRepository;
-import com.quitters.user.UserRepository;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
-@ExtendWith(MockitoExtension.class)
+// @Transactional: every test is rolled back, so no test rows stay in the database
+@SpringBootTest
+@Transactional
 class AccessServiceTest {
 
-    @Mock
-    UserRepository users;
-
-    @Mock
-    RecommendationRepository recommendations;
-
-    @Mock
-    ConnectionRepository connections;
-
+    @Autowired
     AccessService accessService;
 
+    @Autowired
+    JdbcTemplate jdbc;
+
+    long mia;
+    long tom;
+
     @BeforeEach
-    void setUp() {
-        accessService = new AccessService(users, recommendations, connections);
+    void createUsers() {
+        mia = createUser("mia@access.test");
+        tom = createUser("tom@access.test");
     }
 
     @Test
-    void nullViewerIdThrowsNotFound() {
-        assertThatThrownBy(() -> accessService.requireVisible(null, 2L))
-                .isInstanceOf(ApiException.class);
-        verifyNoInteractions(users, recommendations, connections);
+    void strangersCannotSeeEachOther() {
+        assertThat(accessService.canView(mia, tom)).isFalse();
+        assertThat(accessService.canView(tom, mia)).isFalse();
     }
 
     @Test
-    void nullTargetIdThrowsNotFound() {
-        assertThatThrownBy(() -> accessService.requireVisible(1L, null))
-                .isInstanceOf(ApiException.class);
-        verifyNoInteractions(users, recommendations, connections);
+    void userCanSeeThemself() {
+        assertThat(accessService.canView(mia, mia)).isTrue();
     }
 
     @Test
-    void userCanViewOwnProfileWithoutRepositoryChecks() {
-        accessService.requireVisible(1L, 1L);
-        verifyNoInteractions(users, recommendations, connections);
+    void recommendedUserIsVisibleToWhoeverGotTheRecommendation() {
+        jdbc.update("INSERT INTO recommendations (user_id, recommended_user_id, score)"
+                + " VALUES (?, ?, 80)", mia, tom);
+        assertThat(accessService.canView(mia, tom)).isTrue();
+        assertThat(accessService.canView(tom, mia)).isFalse();
     }
 
     @Test
-    void recommendedUserIsVisible() {
-        when(users.existsById(2L)).thenReturn(true);
-        when(recommendations
-                .existsByIdUserIdAndIdRecommendedUserId(1L, 2L))
-                .thenReturn(true);
-        accessService.requireVisible(1L, 2L);
-        verify(users).existsById(2L);
-        verify(recommendations)
-                .existsByIdUserIdAndIdRecommendedUserId(1L, 2L);
-        verifyNoInteractions(connections);
+    void pendingRequestWorksBothWays() {
+        connect(mia, tom, "PENDING");
+        assertThat(accessService.canView(mia, tom)).isTrue();
+        assertThat(accessService.canView(tom, mia)).isTrue();
     }
 
     @Test
-    void userWithVisibleConnectionIsVisible() {
-        when(users.existsById(2L)).thenReturn(true);
-        when(recommendations
-                .existsByIdUserIdAndIdRecommendedUserId(1L, 2L))
-                .thenReturn(false);
-        when(connections
-                .existsVisibleConnectionBetweenUsers(1L, 2L))
-                .thenReturn(true);
-        accessService.requireVisible(1L, 2L);
-        verify(users).existsById(2L);
-        verify(recommendations)
-                .existsByIdUserIdAndIdRecommendedUserId(1L, 2L);
-        verify(connections)
-                .existsVisibleConnectionBetweenUsers(1L, 2L);
+    void connectedUsersSeeEachOther() {
+        connect(tom, mia, "ACCEPTED");
+        assertThat(accessService.canView(mia, tom)).isTrue();
+        assertThat(accessService.canView(tom, mia)).isTrue();
     }
 
-    @Test
-    void nonexistentUserThrowsNotFound() {
-        when(users.existsById(2L)).thenReturn(false);
-        assertThatThrownBy(() -> accessService.requireVisible(1L, 2L))
-                .isInstanceOf(ApiException.class);
-        verify(users).existsById(2L);
-        verifyNoInteractions(recommendations, connections);
+    long createUser(String email) {
+        return jdbc.queryForObject("INSERT INTO users (email, password_hash)"
+                + " VALUES (?, 'x') RETURNING id", Long.class, email);
     }
 
-    @Test
-    void userWithoutRecommendationOrConnectionThrowsNotFound() {
-        when(users.existsById(2L)).thenReturn(true);
-        when(recommendations
-                .existsByIdUserIdAndIdRecommendedUserId(1L, 2L))
-                .thenReturn(false);
-        when(connections
-                .existsVisibleConnectionBetweenUsers(1L, 2L))
-                .thenReturn(false);
-        assertThatThrownBy(() -> accessService.requireVisible(1L, 2L))
-                .isInstanceOf(ApiException.class);
+    void connect(long requester, long addressee, String status) {
+        jdbc.update("INSERT INTO connections (requester_id, addressee_id, status)"
+                + " VALUES (?, ?, ?)", requester, addressee, status);
     }
 }

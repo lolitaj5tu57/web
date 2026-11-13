@@ -30,7 +30,7 @@ class PictureTest {
     private final PictureStorageService storage = mock(PictureStorageService.class);
 
     private final AccessService accessService =
-            new AccessService(users, recommendations, connections);
+            new AccessService(recommendations, connections);
 
     private final PictureService service =
             new PictureService(profiles, users, accessService, storage);

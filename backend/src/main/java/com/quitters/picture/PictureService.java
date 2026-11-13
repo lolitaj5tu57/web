@@ -35,7 +35,9 @@ public class PictureService {
 
     @Transactional(readOnly = true)
     public byte[] getPicture(Long viewerId, Long targetId) {
-        accessService.requireVisible(viewerId, targetId);
+        if (viewerId == null || targetId == null || !accessService.canView(viewerId, targetId)) {
+            throw ApiException.notFound();
+        }
         return profiles.findById(targetId).map(ProfileEntity::getPictureFile)
                 .map(storage::read).orElse(null);
     }
