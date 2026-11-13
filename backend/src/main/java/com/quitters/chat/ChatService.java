@@ -7,7 +7,9 @@ import com.quitters.connection.ConnectionService;
 import com.quitters.exception.ApiException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Only the two users in a chat can use it, and only while they are connected:
  * anything else answers 404, the same as "does not exist". After a disconnect the
  * messages stay in the database, but the chat is hidden and closed.
+ * Sending and reading publish events that ChatEvents pushes over the WebSocket.
  */
 @Service
 public class ChatService {
@@ -30,15 +33,18 @@ public class ChatService {
     private final MessageRepository messages;
     private final ConnectionService connections;
     private final TransactionTemplate transaction;
+    private final ApplicationEventPublisher events;
 
     public ChatService(ChatRepository chats,
                        MessageRepository messages,
                        ConnectionService connections,
-                       TransactionTemplate transaction) {
+                       TransactionTemplate transaction,
+                       ApplicationEventPublisher events) {
         this.chats = chats;
         this.messages = messages;
         this.connections = connections;
         this.transaction = transaction;
+        this.events = events;
     }
 
     /** Start the chat with them, or resume it if it already exists. Returns the chat id. */
@@ -79,6 +85,12 @@ public class ChatService {
                 .toList();
     }
 
+    /** One chat's row from my chat list, as pushed to /user/queue/chats. */
+    @Transactional(readOnly = true)
+    public Optional<ChatSummaryResponse> chatRow(long me, long chatId) {
+        return chatList(me).stream().filter(chat -> chat.chatId() == chatId).findFirst();
+    }
+
     /** Unread messages over the same chats as the chat list, so closed chats never count. */
     @Transactional(readOnly = true)
     public long unreadTotal(long me) {
@@ -110,13 +122,15 @@ public class ChatService {
         return new MessagePageResponse(shown, page.size() > size);
     }
 
-    /** Save my message. The live push to the other user comes with the events PR. */
+    /** Save my message. ChatEvents pushes it to both of us once this commits. */
     @Transactional
     public MessageResponse send(long me, long chatId, String content) {
         ChatEntity chat = accessibleChat(me, chatId);
         MessageEntity message = messages.saveAndFlush(newMessage(chatId, me, content));
         chat.setLastMessageAt(message.getCreatedAt()); // saved, so createdAt is set
-        return MessageResponse.from(message);
+        MessageResponse response = MessageResponse.from(message);
+        events.publishEvent(new ChatEvents.MessageSent(response, otherUser(chat, me)));
+        return response;
     }
 
     private static MessageEntity newMessage(long chatId, long senderId, String content) {
@@ -131,7 +145,9 @@ public class ChatService {
     @Transactional
     public void markRead(long me, long chatId) {
         accessibleChat(me, chatId);
-        messages.markIncomingMessagesRead(chatId, me);
+        if (messages.markIncomingMessagesRead(chatId, me) > 0) {
+            events.publishEvent(new ChatEvents.ChatRead(chatId, me)); // nothing new: no push
+        }
     }
 
     private ChatEntity accessibleChat(long me, long chatId) {
