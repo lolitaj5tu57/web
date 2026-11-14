@@ -16,7 +16,8 @@ public class UserController {
     }
 
     @GetMapping("/users/{targetId}")
-    public UserResponse getUser(@AuthenticationPrincipal Long viewerId, @PathVariable Long targetId) {
+    public UserResponse getUser(@AuthenticationPrincipal Long viewerId,
+                               @PathVariable Long targetId) {
         return users.getUser(viewerId, targetId);
     }
 }

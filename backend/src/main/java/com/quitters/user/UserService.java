@@ -29,7 +29,9 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public UserResponse getUser(Long viewerId, Long targetId) {
-        access.requireVisible(viewerId, targetId);
+        if (!access.canView(viewerId, targetId)) {
+            throw ApiException.notFound();
+        }
         return summary(users.findById(targetId).orElseThrow(ApiException::notFound));
     }
 
