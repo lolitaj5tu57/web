@@ -75,4 +75,7 @@ public interface ConnectionRepository extends JpaRepository<ConnectionEntity, Lo
     int deleteAcceptedConnectionForUser(
             @Param("connectionId") Long connectionId,
             @Param("userId") Long userId);
+
+    // the request or connection row for exactly this direction (requester -> addressee)
+    Optional<ConnectionEntity> findByRequesterIdAndAddresseeId(Long requesterId, Long addresseeId);
 }

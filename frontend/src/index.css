@@ -512,6 +512,183 @@ a {
   border-color: var(--danger);
 }
 
+/* ---------- People: Discover cards and other profiles ---------- */
+.list-page {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.list-page .form-success,
+.list-page .form-error {
+  margin: 0;
+}
+
+/* As many 300px columns as fit: 1 on a phone, 2 or 3 on a desktop */
+.person-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.person-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+
+.person-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.person-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.person-head:hover h2 {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.person-city {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.match-reasons {
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  font-size: 0.92rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.match-reasons li::before {
+  content: '✓ ';
+  font-weight: 700;
+}
+
+.bio-details {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bio-row dt {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.tags {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Read-only pill (the .chip pills are clickable form inputs) */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.88rem;
+}
+
+.tag-match {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-hover);
+  font-weight: 600;
+}
+
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.person-actions .btn {
+  flex: 1;
+}
+
+.profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.profile-hero-text {
+  flex: 1;
+  min-width: 200px;
+}
+
+.profile-hero h1 {
+  margin: 0;
+}
+
+.profile-goal {
+  margin: 10px 0 0;
+}
+
+.muted-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-right: 6px;
+}
+
+.profile-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.profile-actions .person-actions .btn {
+  flex: 0 1 auto;
+}
+
+.relation-text {
+  margin: 0;
+  font-weight: 600;
+}
+
+.profile-actions .form-error,
+.profile-actions .field-hint {
+  margin: 0;
+}
+
+.about-text {
+  margin: 0;
+  white-space: pre-line; /* keep the line breaks the user typed */
+}
+
 /* ---------- Mobile: menu becomes a bottom tab bar ---------- */
 @media (max-width: 767px) {
   .nav {
