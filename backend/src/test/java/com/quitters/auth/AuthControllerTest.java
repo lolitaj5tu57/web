@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.quitters.bio.BioRepository;
+import com.quitters.profile.ProfileRepository;
 import com.quitters.user.UserEntity;
 import com.quitters.user.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,12 @@ class AuthControllerTest {
     UserRepository users;
 
     @Autowired
+    ProfileRepository profiles;
+
+    @Autowired
+    BioRepository bios;
+
+    @Autowired
     JwtService jwtService;
 
     ResultActions call(String path, String email, String password) throws Exception {
@@ -49,6 +57,8 @@ class AuthControllerTest {
         UserEntity user = users.findByEmail("mia@example.com").orElseThrow();
         assertThat(jwtService.parseUserId(tokenOf(result))).contains(user.getId());
         assertThat(user.getPasswordHash()).startsWith("$2").doesNotContain("password123");
+        assertThat(profiles.findById(user.getId())).isPresent();
+        assertThat(bios.findById(user.getId())).isPresent();
     }
 
     @Test
