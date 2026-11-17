@@ -1,8 +1,7 @@
 package com.quitters.connection;
 
 import com.quitters.exception.ApiException;
-import com.quitters.recommendation.DismissalEntity;
-import com.quitters.recommendation.DismissalRepository;
+import com.quitters.recommendation.Dismissals;
 import com.quitters.recommendation.RecommendationRepository;
 import java.util.List;
 import java.util.Objects;
@@ -25,12 +24,12 @@ public class ConnectionService {
 
     private final ConnectionRepository connections;
     private final RecommendationRepository recommendations;
-    private final DismissalRepository dismissals;
+    private final Dismissals dismissals;
     private final TransactionTemplate transaction;
 
     public ConnectionService(ConnectionRepository connections,
                              RecommendationRepository recommendations,
-                             DismissalRepository dismissals,
+                             Dismissals dismissals,
                              TransactionTemplate transaction) {
         this.connections = connections;
         this.recommendations = recommendations;
@@ -93,7 +92,7 @@ public class ConnectionService {
     @Transactional
     public void dismissRequest(long me, long them) {
         connections.delete(pendingRequestFrom(them, me));
-        dismiss(me, them);
+        dismissals.record(me, them);
     }
 
     /** Everyone I am connected to, most recent first. */
@@ -119,25 +118,13 @@ public class ConnectionService {
         ConnectionEntity connection = acceptedConnection(me, them)
                 .orElseThrow(ApiException::notFound);
         connections.delete(connection);
-        dismiss(me, them);
+        dismissals.record(me, them);
     }
 
     private Optional<ConnectionEntity> acceptedConnection(long me, long them) {
         return connections.findByRequesterIdAndAddresseeId(me, them)
                 .or(() -> connections.findByRequesterIdAndAddresseeId(them, me))
                 .filter(found -> found.getStatus() == ConnectionStatus.ACCEPTED);
-    }
-
-    /**
-     * Record that I dismissed them, and drop any stored recommendation between us, so
-     * profile access (AccessService) ends now, not at the next recommendation refresh.
-     */
-    private void dismiss(long me, long them) {
-        if (!dismissals.existsByIdUserIdAndIdDismissedUserId(me, them)) {
-            dismissals.save(new DismissalEntity(me, them));
-        }
-        recommendations.deleteByIdUserIdAndIdRecommendedUserId(me, them);
-        recommendations.deleteByIdUserIdAndIdRecommendedUserId(them, me);
     }
 
     private ConnectionEntity pendingRequestFrom(long requester, long addressee) {
