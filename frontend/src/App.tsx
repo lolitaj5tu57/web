@@ -3,11 +3,13 @@ import { Layout } from './components/Layout'
 import { RedirectIfAuthenticated, RequireAuth, RequireCompleteProfile } from './components/RouteGuards'
 import { AuthProvider } from './context/AuthProvider'
 import { ComingSoonPage } from './pages/ComingSoonPage'
+import { ConnectionsPage } from './pages/ConnectionsPage'
 import { EditProfilePage } from './pages/EditProfilePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RecommendationsPage } from './pages/RecommendationsPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { RequestsPage } from './pages/RequestsPage'
 import { UserProfilePage } from './pages/UserProfilePage'
 
 export default function App() {
@@ -30,8 +32,8 @@ export default function App() {
               <Route element={<RequireCompleteProfile />}>
                 <Route index element={<Navigate to="/recommendations" replace />} />
                 <Route path="/recommendations" element={<RecommendationsPage />} />
-                <Route path="/requests" element={<ComingSoonPage title="Requests" />} />
-                <Route path="/connections" element={<ComingSoonPage title="Connections" />} />
+                <Route path="/requests" element={<RequestsPage />} />
+                <Route path="/connections" element={<ConnectionsPage />} />
                 <Route path="/chats" element={<ComingSoonPage title="Chats" />} />
                 <Route path="/users/:id" element={<UserProfilePage />} />
               </Route>
