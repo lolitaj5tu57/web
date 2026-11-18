@@ -135,6 +135,25 @@ class RecommendationControllerTest {
     }
 
     @Test
+    void dismissAlsoRemovesTheirWaitingRequest() throws Exception {
+        assertRecommendations(mia, jonas, sara);
+        connection(jonas, mia, "PENDING"); // Jonas asked while Mia's Discover page was open
+        as(mia, post("/recommendations/" + jonas + "/dismiss"))
+                .andExpect(status().isNoContent());
+
+        as(mia, get("/connection-requests")).andExpect(content().json("[]", true));
+        as(mia, get("/users/" + jonas + "/bio")).andExpect(status().isNotFound());
+        as(jonas, get("/users/" + mia + "/bio")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void noRequestAfterADismissalEvenFromAStaleList() throws Exception {
+        assertRecommendations(mia, jonas, sara);
+        dismissal(jonas, mia); // Mia's stored list still has Jonas, but he dismissed her
+        as(mia, post("/connection-requests/" + jonas)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void dismissingSomeoneNotInMyListIs404() throws Exception {
         assertRecommendations(mia, jonas, sara);
         as(mia, post("/recommendations/" + lena + "/dismiss")).andExpect(status().isNotFound());
