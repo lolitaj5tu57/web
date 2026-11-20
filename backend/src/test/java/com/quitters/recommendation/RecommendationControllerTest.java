@@ -1,0 +1,233 @@
+package com.quitters.recommendation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.quitters.auth.JwtService;
+import jakarta.persistence.EntityManager;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+
+// The showcase users from docs/decisions.md section 5.5, through the real endpoint.
+// @Transactional: every test is rolled back, so no test rows stay in the database.
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class RecommendationControllerTest {
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    JwtService jwtService;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    EntityManager entityManager;
+
+    long mia;
+    long jonas;
+    long sara;
+    long lena;
+    long tom;
+    long erik;
+
+    @BeforeEach
+    void createShowcaseUsers() {
+        mia = user("mia", "Tallinn", "DOOMSCROLLING,SNOOZE_BUTTON", "", "READING,RUNNING",
+                "EARLY_BIRD", "DAILY_TEXTS", "GENTLE_CHEERLEADER");
+        jonas = user("jonas", "Tallinn", "PROCRASTINATION", "DOOMSCROLLING,SNOOZE_BUTTON",
+                "READING,CO_WORKING", "EARLY_BIRD", "DAILY_TEXTS,WEEKLY_CALL",
+                "STRICT_DRILL_SERGEANT");
+        sara = user("sara", "Tallinn", "DOOMSCROLLING,SUGAR_SNACKING", "",
+                "READING,RUNNING,COOKING", "FLEXIBLE", "DAILY_TEXTS", "GENTLE_CHEERLEADER");
+        lena = user("lena", "Tallinn", "SNOOZE_BUTTON,PROCRASTINATION,OVERTHINKING", "", "GYM",
+                "NIGHT_OWL", "WEEKLY_CALL", "STRICT_DRILL_SERGEANT");
+        tom = user("tom", "Tallinn", "GAMING_MARATHONS", "TAKEOUT_EVERY_NIGHT", "GYM",
+                "NIGHT_OWL", "WEEKLY_CALL", "STRICT_DRILL_SERGEANT");
+        // same bio as Jonas, but in Tartu
+        erik = user("erik", "Tartu", "PROCRASTINATION", "DOOMSCROLLING,SNOOZE_BUTTON",
+                "READING,CO_WORKING", "EARLY_BIRD", "DAILY_TEXTS,WEEKLY_CALL",
+                "STRICT_DRILL_SERGEANT");
+    }
+
+    @Test
+    void needsLogin() throws Exception {
+        mockMvc.perform(get("/recommendations")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void miaGetsJonasThenSara() throws Exception {
+        // Jonas 58.5 (mentor), Sara 52.5 (peer); Lena is too weak (12.5), Tom has no link,
+        // Erik lives in Tartu
+        assertRecommendations(mia, jonas, sara);
+        assertThat(storedFor(mia)).containsExactly(jonas + ":58.5", sara + ":52.5");
+    }
+
+    @Test
+    void theStoredListOpensProfilesAndConnecting() throws Exception {
+        as(mia, get("/users/" + jonas + "/bio")).andExpect(status().isNotFound());
+        assertRecommendations(mia, jonas, sara);
+
+        // AccessService and connection requests read the stored list
+        as(mia, get("/users/" + jonas + "/bio")).andExpect(status().isOk());
+        as(mia, post("/connection-requests/" + jonas)).andExpect(status().isNoContent());
+
+        // a pending request moves Jonas to Requests, so he leaves the list
+        assertRecommendations(mia, sara);
+        as(mia, get("/users/" + jonas + "/bio")).andExpect(status().isOk()); // still visible
+    }
+
+    @Test
+    void incompleteProfileGets403() throws Exception {
+        jdbc.update("UPDATE bios SET tone = NULL WHERE user_id = ?", mia);
+        as(mia, get("/recommendations")).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("PROFILE_INCOMPLETE"));
+    }
+
+    @Test
+    void incompleteCandidatesAreNeverRecommended() throws Exception {
+        jdbc.update("UPDATE users SET name = NULL WHERE id = ?", jonas);
+        assertRecommendations(mia, sara);
+    }
+
+    @Test
+    void dismissalsHideBothWays() throws Exception {
+        dismissal(jonas, mia); // Jonas dismissed Mia earlier
+        assertRecommendations(mia, sara);
+        dismissal(mia, sara);
+        assertRecommendations(mia);
+    }
+
+    @Test
+    void requestsAndConnectionsInEitherDirectionAreLeftOut() throws Exception {
+        connection(jonas, mia, "PENDING");
+        connection(mia, sara, "ACCEPTED");
+        assertRecommendations(mia);
+    }
+
+    @Test
+    void dismissRemovesThemForGoodAndBothWays() throws Exception {
+        assertRecommendations(mia, jonas, sara);
+        as(mia, post("/recommendations/" + jonas + "/dismiss"))
+                .andExpect(status().isNoContent());
+
+        as(mia, get("/users/" + jonas + "/bio")).andExpect(status().isNotFound());
+        assertRecommendations(mia, sara);
+        // Mia is gone from Jonas's list too (Lena 45.7 and Sara 41.0 are left)
+        assertRecommendations(jonas, lena, sara);
+    }
+
+    @Test
+    void dismissAlsoRemovesTheirWaitingRequest() throws Exception {
+        assertRecommendations(mia, jonas, sara);
+        connection(jonas, mia, "PENDING"); // Jonas asked while Mia's Discover page was open
+        as(mia, post("/recommendations/" + jonas + "/dismiss"))
+                .andExpect(status().isNoContent());
+
+        as(mia, get("/connection-requests")).andExpect(content().json("[]", true));
+        as(mia, get("/users/" + jonas + "/bio")).andExpect(status().isNotFound());
+        as(jonas, get("/users/" + mia + "/bio")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void noRequestAfterADismissalEvenFromAStaleList() throws Exception {
+        assertRecommendations(mia, jonas, sara);
+        dismissal(jonas, mia); // Mia's stored list still has Jonas, but he dismissed her
+        as(mia, post("/connection-requests/" + jonas)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void dismissingSomeoneNotInMyListIs404() throws Exception {
+        assertRecommendations(mia, jonas, sara);
+        as(mia, post("/recommendations/" + lena + "/dismiss")).andExpect(status().isNotFound());
+        as(mia, post("/recommendations/" + mia + "/dismiss")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void atMostTenBestFirstAndTiesByLowerId() throws Exception {
+        List<Long> twins = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            // identical to Jonas, so every twin scores 58.5
+            twins.add(user("twin" + i, "Tallinn", "PROCRASTINATION",
+                    "DOOMSCROLLING,SNOOZE_BUTTON", "READING,CO_WORKING", "EARLY_BIRD",
+                    "DAILY_TEXTS,WEEKLY_CALL", "STRICT_DRILL_SERGEANT"));
+        }
+        List<Long> expected = new ArrayList<>(List.of(jonas));
+        expected.addAll(twins.subList(0, 9)); // Jonas has the lowest id of the 58.5 group
+        assertRecommendations(mia, expected.stream().mapToLong(Long::longValue).toArray());
+    }
+
+    @Test
+    void everyRequestReplacesTheStoredList() throws Exception {
+        assertRecommendations(mia, jonas, sara);
+        jdbc.update("UPDATE bios SET city_id = (SELECT id FROM cities WHERE name = 'Tartu')"
+                + " WHERE user_id = ?", sara);
+        assertRecommendations(mia, jonas);
+        assertThat(storedFor(mia)).containsExactly(jonas + ":58.5");
+    }
+
+    // ---- helpers ----
+
+    void assertRecommendations(long user, long... expectedIds) throws Exception {
+        StringBuilder json = new StringBuilder("[");
+        for (int i = 0; i < expectedIds.length; i++) {
+            json.append(i > 0 ? "," : "").append("{\"id\":").append(expectedIds[i]).append('}');
+        }
+        as(user, get("/recommendations")).andExpect(status().isOk())
+                .andExpect(content().json(json.append(']').toString(), true));
+    }
+
+    List<String> storedFor(long user) {
+        entityManager.flush(); // the test never commits, so write pending changes before SQL
+        return jdbc.queryForList("SELECT recommended_user_id || ':' || score FROM recommendations"
+                + " WHERE user_id = ? ORDER BY score DESC, recommended_user_id", String.class, user);
+    }
+
+    ResultActions as(long userId, MockHttpServletRequestBuilder request) throws Exception {
+        return mockMvc.perform(request
+                .header("Authorization", "Bearer " + jwtService.createToken(userId)));
+    }
+
+    long user(String name, String city, String struggles, String beaten, String instead,
+              String chronotype, String checkIns, String tone) {
+        long id = jdbc.queryForObject("INSERT INTO users (email, password_hash, name)"
+                + " VALUES (?, 'x', ?) RETURNING id", Long.class, name + "@engine.test", name);
+        jdbc.update("INSERT INTO bios (user_id, city_id, struggles, beaten, instead, chronotype,"
+                        + " check_in_styles, tone) VALUES (?, (SELECT id FROM cities WHERE name = ?),"
+                        + " ?::text[], ?::text[], ?::text[], ?, ?::text[], ?)",
+                id, city, array(struggles), array(beaten), array(instead), chronotype,
+                array(checkIns), tone);
+        return id;
+    }
+
+    void dismissal(long user, long dismissed) {
+        jdbc.update("INSERT INTO dismissals (user_id, dismissed_user_id) VALUES (?, ?)",
+                user, dismissed);
+    }
+
+    void connection(long requester, long addressee, String status) {
+        jdbc.update("INSERT INTO connections (requester_id, addressee_id, status)"
+                + " VALUES (?, ?, ?)", requester, addressee, status);
+    }
+
+    static String array(String csv) {
+        return "{" + csv + "}";
+    }
+}

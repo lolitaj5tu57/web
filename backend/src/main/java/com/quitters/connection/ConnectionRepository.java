@@ -76,6 +76,13 @@ public interface ConnectionRepository extends JpaRepository<ConnectionEntity, Lo
             @Param("connectionId") Long connectionId,
             @Param("userId") Long userId);
 
+    // every request or connection I am part of, either direction, any status
+    @Query("""
+            SELECT connection FROM ConnectionEntity connection
+            WHERE connection.requesterId = :userId OR connection.addresseeId = :userId
+            """)
+    List<ConnectionEntity> findAllInvolving(@Param("userId") Long userId);
+
     // the request or connection row for exactly this direction (requester -> addressee)
     Optional<ConnectionEntity> findByRequesterIdAndAddresseeId(Long requesterId, Long addresseeId);
 }

@@ -1,9 +1,9 @@
 package com.quitters.connection;
 
 import com.quitters.exception.ApiException;
-import com.quitters.recommendation.DismissalEntity;
-import com.quitters.recommendation.DismissalRepository;
+import com.quitters.recommendation.Dismissals;
 import com.quitters.recommendation.RecommendationRepository;
+import com.quitters.user.UserRepository;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -19,22 +19,27 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Anything the caller is not part of answers 404, the same as "does not exist".
  * Dismissing a request or disconnecting also records a dismissal, so the two users
  * are never recommended to each other again (docs/decisions.md section 7).
+ * Every change starts by locking both users (UserRepository.lockPair), so it cannot
+ * interleave with a dismissal or a recommendation refresh about the same two people.
  */
 @Service
 public class ConnectionService {
 
     private final ConnectionRepository connections;
     private final RecommendationRepository recommendations;
-    private final DismissalRepository dismissals;
+    private final Dismissals dismissals;
+    private final UserRepository users;
     private final TransactionTemplate transaction;
 
     public ConnectionService(ConnectionRepository connections,
                              RecommendationRepository recommendations,
-                             DismissalRepository dismissals,
+                             Dismissals dismissals,
+                             UserRepository users,
                              TransactionTemplate transaction) {
         this.connections = connections;
         this.recommendations = recommendations;
         this.dismissals = dismissals;
+        this.users = users;
         this.transaction = transaction;
     }
 
@@ -54,6 +59,10 @@ public class ConnectionService {
     }
 
     private void trySendRequest(long me, long them) {
+        users.lockPair(me, them);
+        if (dismissals.between(me, them)) {
+            throw ApiException.notFound(); // safety net: dismissed is dismissed, either way
+        }
         Optional<ConnectionEntity> theirRequest =
                 connections.findByRequesterIdAndAddresseeId(them, me);
         if (theirRequest.isPresent()) {
@@ -86,14 +95,16 @@ public class ConnectionService {
     /** Accept the request they sent me. */
     @Transactional
     public void acceptRequest(long me, long them) {
+        users.lockPair(me, them);
         pendingRequestFrom(them, me).setStatus(ConnectionStatus.ACCEPTED);
     }
 
     /** Dismiss the request they sent me. They are not told, and we never see each other again. */
     @Transactional
     public void dismissRequest(long me, long them) {
+        users.lockPair(me, them);
         connections.delete(pendingRequestFrom(them, me));
-        dismiss(me, them);
+        dismissals.record(me, them);
     }
 
     /** Everyone I am connected to, most recent first. */
@@ -116,28 +127,17 @@ public class ConnectionService {
      */
     @Transactional
     public void disconnect(long me, long them) {
+        users.lockPair(me, them);
         ConnectionEntity connection = acceptedConnection(me, them)
                 .orElseThrow(ApiException::notFound);
         connections.delete(connection);
-        dismiss(me, them);
+        dismissals.record(me, them);
     }
 
     private Optional<ConnectionEntity> acceptedConnection(long me, long them) {
         return connections.findByRequesterIdAndAddresseeId(me, them)
                 .or(() -> connections.findByRequesterIdAndAddresseeId(them, me))
                 .filter(found -> found.getStatus() == ConnectionStatus.ACCEPTED);
-    }
-
-    /**
-     * Record that I dismissed them, and drop any stored recommendation between us, so
-     * profile access (AccessService) ends now, not at the next recommendation refresh.
-     */
-    private void dismiss(long me, long them) {
-        if (!dismissals.existsByIdUserIdAndIdDismissedUserId(me, them)) {
-            dismissals.save(new DismissalEntity(me, them));
-        }
-        recommendations.deleteByIdUserIdAndIdRecommendedUserId(me, them);
-        recommendations.deleteByIdUserIdAndIdRecommendedUserId(them, me);
     }
 
     private ConnectionEntity pendingRequestFrom(long requester, long addressee) {
