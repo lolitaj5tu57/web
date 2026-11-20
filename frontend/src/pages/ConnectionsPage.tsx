@@ -4,6 +4,7 @@ import { connectionsApi, meApi } from '../api/endpoints'
 import { loadUserCards, type UserCard } from '../api/users'
 import { PersonCard } from '../components/PersonCard'
 import { Spinner } from '../components/Spinner'
+import { useOpenChat } from '../hooks/useOpenChat'
 import type { Bio } from '../types/api'
 import { errorMessage } from '../utils/errors'
 
@@ -21,6 +22,7 @@ async function loadConnections(): Promise<Loaded> {
 export function ConnectionsPage() {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const { openChat, opening, error: chatError } = useOpenChat()
 
   useEffect(() => {
     let cancelled = false
@@ -54,6 +56,8 @@ export function ConnectionsPage() {
         <p className="muted">Your accountability buddies and mentors. Open a profile to disconnect.</p>
       </header>
 
+      {chatError ? <p className="form-error">{chatError}</p> : null}
+
       {loaded.cards.length === 0 ? (
         <section className="card empty-state">
           <h2>No connections yet</h2>
@@ -66,10 +70,14 @@ export function ConnectionsPage() {
         <div className="person-grid">
           {loaded.cards.map((user) => (
             <PersonCard key={user.id} user={user} me={loaded.me}>
-              {/* TODO (task "Build chat view"): open or resume the chat with this user. */}
-              <Link to="/chats" className="btn btn-primary">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={opening}
+                onClick={() => openChat(user.id)}
+              >
                 Chat
-              </Link>
+              </button>
               <Link to={`/users/${user.id}`} className="btn btn-ghost">
                 Profile
               </Link>

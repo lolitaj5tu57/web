@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { connectionsApi, meApi, recommendationsApi } from '../api/endpoints'
 import { loadUserDetails, type UserDetails } from '../api/users'
 import { Avatar } from '../components/Avatar'
 import { BioDetails } from '../components/BioDetails'
+import { OnlineStatus } from '../components/OnlineStatus'
 import { Spinner } from '../components/Spinner'
 import { useAuth } from '../context/useAuth'
+import { useOpenChat } from '../hooks/useOpenChat'
 import type { Bio, IdOnly, UserId } from '../types/api'
 import { errorMessage } from '../utils/errors'
 import { matchReasons } from '../utils/matchReasons'
@@ -67,6 +69,7 @@ function UserProfile({ id }: { id: UserId }) {
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
+  const { openChat, opening, error: chatError } = useOpenChat()
 
   useEffect(() => {
     let cancelled = false
@@ -126,6 +129,7 @@ function UserProfile({ id }: { id: UserId }) {
         <div className="profile-hero-text">
           <h1>{name}</h1>
           {user.bio.city ? <p className="person-city">{user.bio.city}</p> : null}
+          <OnlineStatus userId={id} />
           {user.profile.myGoal ? (
             <p className="profile-goal">
               <span className="muted-label">Goal</span> {user.profile.myGoal}
@@ -181,10 +185,9 @@ function UserProfile({ id }: { id: UserId }) {
 
           {relation === 'connected' ? (
             <>
-              {/* TODO (task "Build chat view"): open or resume the chat with this user. */}
-              <Link to="/chats" className="btn btn-primary">
+              <button type="button" className="btn btn-primary" disabled={opening} onClick={() => openChat(id)}>
                 Chat
-              </Link>
+              </button>
               {confirmDisconnect ? (
                 <>
                   <button
@@ -218,6 +221,7 @@ function UserProfile({ id }: { id: UserId }) {
           </p>
         ) : null}
         {actionError ? <p className="form-error">{actionError}</p> : null}
+        {chatError ? <p className="form-error">{chatError}</p> : null}
       </section>
 
       {reasons.length ? (

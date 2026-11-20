@@ -95,8 +95,24 @@ export interface Message {
 }
 
 export interface MessagePage {
+  /** Newest first. */
   messages: Message[]
+  /** There are older messages: load them with ?before=(id of the last one here). */
   hasMore: boolean
+}
+
+export interface OpenChatResponse {
+  chatId: number
+}
+
+export interface UnreadTotal {
+  total: number
+}
+
+// ---- Online status (extra, off unless the backend runs with ONLINE_STATUS=true) ----
+export interface Presence {
+  id: UserId
+  online: boolean
 }
 
 // ---- Errors ----

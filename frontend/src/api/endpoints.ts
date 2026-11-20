@@ -3,11 +3,17 @@
 import type {
   Account,
   Bio,
+  ChatSummary,
   City,
   Credentials,
   IdOnly,
+  Message,
+  MessagePage,
+  OpenChatResponse,
+  Presence,
   Profile,
   TokenResponse,
+  UnreadTotal,
   UpdateBioRequest,
   UpdateNameRequest,
   UpdateProfileRequest,
@@ -41,6 +47,8 @@ export const usersApi = {
   summary: (id: UserId) => request<UserSummary>('GET', `/users/${id}`),
   profile: (id: UserId) => request<Profile>('GET', `/users/${id}/profile`),
   bio: (id: UserId) => request<Bio>('GET', `/users/${id}/bio`),
+  /** Extra: 404 when the backend runs without ONLINE_STATUS=true. */
+  presence: (id: UserId) => request<Presence>('GET', `/users/${id}/presence`),
 }
 
 export const citiesApi = {
@@ -59,4 +67,17 @@ export const connectionsApi = {
   sendRequest: (id: UserId) => request<void>('POST', `/connection-requests/${id}`),
   acceptRequest: (id: UserId) => request<void>('POST', `/connection-requests/${id}/accept`),
   dismissRequest: (id: UserId) => request<void>('POST', `/connection-requests/${id}/dismiss`),
+}
+
+export const chatsApi = {
+  list: () => request<ChatSummary[]>('GET', '/chats'),
+  /** Start the chat with this user, or get the one that already exists. */
+  open: (userId: UserId) => request<OpenChatResponse>('POST', `/chats/with/${userId}`),
+  unread: () => request<UnreadTotal>('GET', '/chats/unread'),
+  /** One page, newest first. before = id of the oldest message already on screen. */
+  messages: (chatId: number, before?: number) =>
+    request<MessagePage>('GET', `/chats/${chatId}/messages${before ? `?before=${before}` : ''}`),
+  send: (chatId: number, content: string) =>
+    request<Message>('POST', `/chats/${chatId}/messages`, { content }),
+  markRead: (chatId: number) => request<void>('POST', `/chats/${chatId}/read`),
 }
