@@ -225,7 +225,7 @@ class RecommendationControllerTest {
         as(viewer, get("/users/" + target + "/bio")).andExpect(status().isNotFound());
         as(viewer, post("/connection-requests/" + target)).andExpect(status().isNotFound());
     }
-    
+
     void assertRecommendations(long user, long... expectedIds) throws Exception {
         StringBuilder json = new StringBuilder("[");
         for (int i = 0; i < expectedIds.length; i++) {
