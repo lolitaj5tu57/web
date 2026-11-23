@@ -127,7 +127,25 @@ When the backend starts, Flyway recreates the database schema by applying the mi
 
 ## Loading demo users
 
-_TODO (Phase 12)._
+From `backend/`, load 120 fictitious users with:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments="--seed"
+```
+
+Use `--seed=100` (or another count of at least 6) to choose the total, including the six
+showcase accounts. On Windows, use `./mvnw.cmd`.
+Normal startup without `--seed` creates no demo users. Loading is skipped when the users
+table is not empty. All seed inserts run in one transaction.
+
+Showcase logins: `mia@quitters.test`, `jonas@quitters.test`, `sara@quitters.test`,
+`lena@quitters.test`, `tom@quitters.test`, `erik@quitters.test`.
+Additional accounts are `user7@quitters.test` through `userN@quitters.test`.
+Every demo account uses password `Password123!`.
+
+Profiles are complete, have no pictures, and use repeatable data across the ten cities.
+About half live in Tallinn. Mia/Jonas demonstrate a mentor match, Mia/Sara a peer match,
+Mia/Lena a weak match, Mia/Tom no habit link, and Erik the city filter.
 
 ## Usage guide
 
