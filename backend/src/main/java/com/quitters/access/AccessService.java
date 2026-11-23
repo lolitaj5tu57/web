@@ -1,23 +1,25 @@
 package com.quitters.access;
 
 import com.quitters.connection.ConnectionRepository;
-import com.quitters.recommendation.RecommendationRepository;
+import com.quitters.recommendation.RecommendationCheck;
 import org.springframework.stereotype.Service;
 
 /**
  * The profile visibility rule. A user may see another user only if
- * the other user was recommended to them, there is a pending request (either way),
+ * the other user is recommended to them right now, there is a pending request (either way),
  * or they are connected. Everything else answers 404, as if the user did not exist.
+ * "Right now": a stored recommendation counts only while the two still match
+ * (RecommendationCheck), not until the viewer happens to refresh Discover.
  */
 @Service
 public class AccessService {
 
-    private final RecommendationRepository recommendations;
+    private final RecommendationCheck recommendationCheck;
     private final ConnectionRepository connections;
 
-    public AccessService(RecommendationRepository recommendations,
+    public AccessService(RecommendationCheck recommendationCheck,
                          ConnectionRepository connections) {
-        this.recommendations = recommendations;
+        this.recommendationCheck = recommendationCheck;
         this.connections = connections;
     }
 
@@ -26,7 +28,7 @@ public class AccessService {
             return true;
         }
         // pending or accepted, whoever sent the request
-        return recommendations.existsByIdUserIdAndIdRecommendedUserId(viewerId, targetId)
-                || connections.existsVisibleConnectionBetweenUsers(viewerId, targetId);
+        return connections.existsVisibleConnectionBetweenUsers(viewerId, targetId)
+                || recommendationCheck.stillRecommended(viewerId, targetId);
     }
 }

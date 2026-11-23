@@ -45,6 +45,11 @@ public final class Scoring {
                 || overlaps(a.struggles(), b.struggles());
     }
 
+    /** Linked and strong enough: what the engine and RecommendationCheck both require. */
+    public static boolean matches(Bio a, Bio b) {
+        return linked(a, b) && score(a, b) >= MIN_SCORE;
+    }
+
     /** Weighted sum of the six parts, rounded to one decimal. */
     public static double score(Bio a, Bio b) {
         double mentor = Math.max(fractionOf(a.struggles(), b.beaten()),

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.quitters.TestUsers;
 import com.quitters.auth.JwtService;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -226,8 +227,7 @@ class ConnectionControllerTest {
     }
 
     long createUser(String email) {
-        return jdbc.queryForObject("INSERT INTO users (email, password_hash)"
-                + " VALUES (?, 'x') RETURNING id", Long.class, email);
+        return TestUsers.matching(jdbc, email); // a recommendation row must still match
     }
 
     /** Exactly one dismissal between the two users, and it is from -> to. */

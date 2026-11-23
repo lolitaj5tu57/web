@@ -183,8 +183,49 @@ class RecommendationControllerTest {
         assertThat(storedFor(mia)).containsExactly(jonas + ":58.5");
     }
 
+    @Test
+    void movingToAnotherCityEndsAccessAtOnce() throws Exception {
+        assertRecommendations(mia, jonas, sara);
+        jdbc.update("UPDATE bios SET city_id = (SELECT id FROM cities WHERE name = 'Tartu')"
+                + " WHERE user_id = ?", jonas);
+        // Mia has not refreshed, so Jonas is still in her stored list
+        assertThat(storedFor(mia)).contains(jonas + ":58.5");
+        assertNoAccess(mia, jonas);
+    }
+
+    @Test
+    void aBioChangeThatBreaksTheMatchEndsAccessAtOnce() throws Exception {
+        assertRecommendations(mia, jonas, sara);
+        // Jonas no longer lists what he beat: no mentor link and no shared struggle
+        jdbc.update("UPDATE bios SET beaten = '{}' WHERE user_id = ?", jonas);
+        assertNoAccess(mia, jonas);
+    }
+
+    @Test
+    void anIncompleteProfileEndsAccessAtOnce() throws Exception {
+        assertRecommendations(mia, jonas, sara);
+        jdbc.update("UPDATE bios SET tone = NULL WHERE user_id = ?", jonas);
+        assertNoAccess(mia, jonas);
+    }
+
+    @Test
+    void aSmallBioChangeKeepsAccess() throws Exception {
+        assertRecommendations(mia, jonas, sara);
+        jdbc.update("UPDATE bios SET tone = 'GENTLE_CHEERLEADER' WHERE user_id = ?", jonas);
+        as(mia, get("/users/" + jonas + "/bio")).andExpect(status().isOk());
+        as(mia, post("/connection-requests/" + jonas)).andExpect(status().isNoContent());
+    }
+
     // ---- helpers ----
 
+    /** Profile, bio and name are 404, and a request is refused (it would open the profile). */
+    void assertNoAccess(long viewer, long target) throws Exception {
+        as(viewer, get("/users/" + target)).andExpect(status().isNotFound());
+        as(viewer, get("/users/" + target + "/profile")).andExpect(status().isNotFound());
+        as(viewer, get("/users/" + target + "/bio")).andExpect(status().isNotFound());
+        as(viewer, post("/connection-requests/" + target)).andExpect(status().isNotFound());
+    }
+    
     void assertRecommendations(long user, long... expectedIds) throws Exception {
         StringBuilder json = new StringBuilder("[");
         for (int i = 0; i < expectedIds.length; i++) {

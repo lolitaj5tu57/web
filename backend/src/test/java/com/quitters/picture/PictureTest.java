@@ -9,7 +9,7 @@ import com.quitters.connection.ConnectionRepository;
 import com.quitters.exception.ApiException;
 import com.quitters.profile.ProfileEntity;
 import com.quitters.profile.ProfileRepository;
-import com.quitters.recommendation.RecommendationRepository;
+import com.quitters.recommendation.RecommendationCheck;
 import com.quitters.user.UserEntity;
 import com.quitters.user.UserRepository;
 import java.util.Optional;
@@ -24,13 +24,13 @@ class PictureTest {
 
     private final ProfileRepository profiles = mock(ProfileRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final RecommendationRepository recommendations =
-            mock(RecommendationRepository.class);
+    private final RecommendationCheck recommendationCheck =
+            mock(RecommendationCheck.class);
     private final ConnectionRepository connections = mock(ConnectionRepository.class);
     private final PictureStorageService storage = mock(PictureStorageService.class);
 
     private final AccessService accessService =
-            new AccessService(recommendations, connections);
+            new AccessService(recommendationCheck, connections);
 
     private final PictureService service =
             new PictureService(profiles, users, accessService, storage);
@@ -68,8 +68,8 @@ class PictureTest {
     @Test
     void recommendedUserCanReadPicture() {
         existingPicture();
-        when(recommendations
-                .existsByIdUserIdAndIdRecommendedUserId(2L, 1L))
+        when(recommendationCheck
+                .stillRecommended(2L, 1L))
                 .thenReturn(true);
         when(storage.read("old.png")).thenReturn(new byte[]{1});
         assertThat(service.getPicture(2L, 1L))

@@ -2,6 +2,7 @@ package com.quitters.connection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.quitters.TestUsers;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -64,8 +65,7 @@ class MutualRequestRaceTest {
     }
 
     long createUser(String email) {
-        return jdbc.queryForObject("INSERT INTO users (email, password_hash)"
-                + " VALUES (?, 'x') RETURNING id", Long.class, email);
+        return TestUsers.matching(jdbc, email); // a recommendation row must still match
     }
 
     void recommend(long user, long recommended) {
