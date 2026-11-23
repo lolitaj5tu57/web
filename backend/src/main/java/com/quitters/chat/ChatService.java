@@ -150,6 +150,17 @@ public class ChatService {
         }
     }
 
+    /**
+     * The other user in this chat, if I may use it right now (I'm in it and we're still
+     * connected); empty otherwise. For the typing indicator, which must not answer 404s.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Long> otherParticipant(long me, long chatId) {
+        return chats.findByIdForParticipant(chatId, me)
+                .map(chat -> otherUser(chat, me))
+                .filter(them -> connections.areConnected(me, them));
+    }
+
     private ChatEntity accessibleChat(long me, long chatId) {
         return chats.findByIdForParticipant(chatId, me)
                 .filter(chat -> connections.areConnected(me, otherUser(chat, me)))
