@@ -689,6 +689,252 @@ a {
   white-space: pre-line; /* keep the line breaks the user typed */
 }
 
+/* ---------- Online status (extra) ---------- */
+.online-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.online-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #b8bcc6;
+}
+
+.is-online .online-dot {
+  background: #2f9e5b;
+  box-shadow: 0 0 0 3px rgb(47 158 91 / 0.15);
+}
+
+.profile-hero-text .online-status {
+  margin-top: 6px;
+}
+
+/* ---------- Chat list ---------- */
+.chats-page {
+  max-width: 760px;
+}
+
+.chat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.chat-row:hover {
+  border-color: var(--primary);
+}
+
+.chat-row-main {
+  flex: 1;
+  min-width: 0; /* lets the preview shrink and get "..." instead of pushing the layout */
+}
+
+.chat-row-top,
+.chat-row-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chat-row-name {
+  font-weight: 600;
+}
+
+.chat-row-time {
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.chat-preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.chat-row.is-unread .chat-preview {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.unread-count {
+  flex-shrink: 0;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+
+/* ---------- Chat view ---------- */
+/* Fills the screen: header on top, messages scroll in the middle, the box to type at the bottom */
+.chat-page {
+  max-width: 760px;
+  margin: 0 auto;
+  height: calc(100dvh - var(--topbar-height) - 64px);
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.chat-back {
+  font-size: 1.3rem;
+  text-decoration: none;
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+.chat-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.chat-person-name {
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chat-person:hover .chat-person-name {
+  text-decoration: underline;
+}
+
+.chat-notice {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--warning-border);
+  border-radius: 10px;
+  background: var(--warning-soft);
+  font-size: 0.9rem;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.chat-older {
+  align-self: center;
+}
+
+.chat-empty {
+  margin: auto;
+}
+
+.message {
+  max-width: 78%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.message-mine {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.bubble {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  white-space: pre-wrap; /* keep the line breaks from Shift+Enter */
+  overflow-wrap: anywhere; /* a very long word or link doesn't break the layout */
+}
+
+.message-mine .bubble {
+  border-radius: 16px 16px 4px 16px;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.message-time {
+  margin-top: 3px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.chat-composer {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.chat-composer textarea {
+  flex: 1;
+  min-height: 44px;
+  max-height: 140px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font: inherit;
+  resize: vertical;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.chat-composer textarea:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.chat-composer .btn {
+  min-height: 44px;
+}
+
+.chat-send-error,
+.chat-count {
+  margin: 0;
+}
+
 /* ---------- Mobile: menu becomes a bottom tab bar ---------- */
 @media (max-width: 767px) {
   .nav {
@@ -717,6 +963,16 @@ a {
 
   .page {
     padding-bottom: calc(var(--bottombar-height) + 24px);
+  }
+
+  /* The bottom tab bar also takes space */
+  .chat-page {
+    height: calc(100dvh - var(--topbar-height) - var(--bottombar-height) - 48px);
+    min-height: 0;
+  }
+
+  .message {
+    max-width: 88%;
   }
 
   /* Only the icon on small screens */

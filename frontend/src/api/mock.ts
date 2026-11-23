@@ -7,7 +7,11 @@
 //   mia@quitters.test    complete profile, sees Jonas and Sara as recommendations
 //   jonas, sara, lena, tom, erik @quitters.test   the showcase users from section 5.5
 //   karl@quitters.test   has already sent Mia a connection request
-//   anna@quitters.test   is already connected with Mia
+//   anna@quitters.test   is already connected with Mia, and they already have a chat
+//
+// Real-time: there is no WebSocket server here, so the mock "pushes" events through
+// onMockPush (RealtimeProvider listens to it). When you send a message, the other
+// person answers a moment later, so live messages can be tested with one browser.
 
 interface MockBio {
   city: string | null
@@ -40,12 +44,32 @@ interface MockConnection {
 // [userId, dismissedUserId], like the dismissals table
 type MockDismissal = [number, number]
 
+// Like the chats table: one per pair
+interface MockChat {
+  id: number
+  userA: number
+  userB: number
+  lastMessageAt: string | null
+}
+
+// Like the messages table
+interface MockMessage {
+  id: number
+  chatId: number
+  senderId: number
+  content: string
+  createdAt: string
+  readAt: string | null
+}
+
 interface MockDb {
   version: number
   nextId: number
   users: MockUser[]
   connections: MockConnection[] // oldest first, so "newest first" = reversed
   dismissals: MockDismissal[]
+  chats: MockChat[]
+  messages: MockMessage[] // oldest first
 }
 
 export interface MockResult {
@@ -55,10 +79,13 @@ export interface MockResult {
 
 const STORAGE_KEY = 'quitters.mock'
 // Bump this when the shape of MockDb or the seed changes: old saved data is thrown away.
-const VERSION = 2
+const VERSION = 3
 const PASSWORD = 'Password123!'
 
 const MIN_SCORE = 40 // decisions 5.3
+const PAGE_SIZE = 30 // decisions 8: 30 messages per page, max 50
+const MAX_PAGE_SIZE = 50
+const ONLINE = new Set([7, 8]) // Karl and Anna are "online" in the mock
 const MAX_RECOMMENDATIONS = 10 // decisions 5.4
 
 const CITIES = [
@@ -172,10 +199,50 @@ function seed(): MockDb {
       { requesterId: 7, addresseeId: 1, status: 'PENDING' }, // Karl asked Mia
     ],
     dismissals: [],
+    chats: [{ id: 1, userA: 1, userB: 8, lastMessageAt: null }],
+    messages: seedMessages(),
   }
 }
 
+// 40 messages between Mia (1) and Anna (8) over the last 3 days, so "load older" has
+// something to load. The last two are from Anna and unread, so Mia sees a badge.
+function seedMessages(): MockMessage[] {
+  const lines = [
+    [8, 'Hey Mia! Saw we both fight the snooze button 😅'],
+    [1, 'Haha yes. Five alarms most mornings.'],
+    [8, 'I used to be the same. Phone across the room fixed it for me.'],
+    [1, 'Okay, trying that tonight.'],
+    [8, 'Daily check-in tomorrow at 7?'],
+    [1, 'Deal!'],
+  ]
+  const now = Date.now()
+  const start = now - 3 * 24 * 60 * 60 * 1000
+  const total = 40
+  return Array.from({ length: total }, (_, i) => {
+    const [senderId, content] = i >= total - 2
+      ? [8, i === total - 1 ? 'How did this morning go?' : 'Up at 7 today, no snooze 💪']
+      : lines[i % lines.length]
+    const createdAt = new Date(start + ((now - start - 60_000) * i) / (total - 1)).toISOString()
+    return {
+      id: i + 1,
+      chatId: 1,
+      senderId: senderId as number,
+      content: content as string,
+      createdAt,
+      readAt: i >= total - 2 ? null : createdAt,
+    }
+  })
+}
+
 let db: MockDb = load()
+syncLastMessageTimes()
+
+function syncLastMessageTimes(): void {
+  for (const chat of db.chats) {
+    const last = db.messages.filter((m) => m.chatId === chat.id).at(-1)
+    chat.lastMessageAt = last?.createdAt ?? chat.lastMessageAt
+  }
+}
 
 function load(): MockDb {
   try {
@@ -326,6 +393,101 @@ function removeConnection(c: MockConnection): void {
 const otherIn = (c: MockConnection, me: number) =>
   c.requesterId === me ? c.addresseeId : c.requesterId
 
+// ---------- Chat (decisions section 8) ----------
+
+type MockPushListener = (userId: number, queue: string, payload: unknown) => void
+const pushListeners = new Set<MockPushListener>()
+
+/** What the WebSocket would deliver. RealtimeProvider keeps only the events for the logged-in user. */
+export function onMockPush(listener: MockPushListener): () => void {
+  pushListeners.add(listener)
+  return () => {
+    pushListeners.delete(listener)
+  }
+}
+
+// Like the backend, events go out after the request has finished ("after commit").
+function push(userId: number, queue: string, payload: unknown): void {
+  setTimeout(() => pushListeners.forEach((listener) => listener(userId, queue, payload)), 0)
+}
+
+const isConnected = (a: number, b: number) => connectionBetween(a, b)?.status === 'ACCEPTED'
+const otherInChat = (chat: MockChat, me: number) => (chat.userA === me ? chat.userB : chat.userA)
+
+// Only the two users in the chat, and only while they are connected. Anything else: 404.
+function accessibleChat(me: number, chatId: number): MockChat | undefined {
+  const chat = db.chats.find((c) => c.id === chatId)
+  if (!chat || (chat.userA !== me && chat.userB !== me)) return undefined
+  return isConnected(me, otherInChat(chat, me)) ? chat : undefined
+}
+
+function chatRow(me: number, chat: MockChat) {
+  const messages = db.messages.filter((m) => m.chatId === chat.id)
+  return {
+    chatId: chat.id,
+    otherUserId: otherInChat(chat, me),
+    lastMessageAt: chat.lastMessageAt,
+    preview: messages.at(-1)?.content ?? null,
+    unreadCount: messages.filter((m) => m.senderId !== me && m.readAt === null).length,
+  }
+}
+
+// Latest message first; chats without messages last.
+function chatList(me: number) {
+  return db.chats
+    .filter((chat) => accessibleChat(me, chat.id))
+    .map((chat) => chatRow(me, chat))
+    .sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''))
+}
+
+const unreadTotal = (me: number) => chatList(me).reduce((sum, row) => sum + row.unreadCount, 0)
+
+const messageBody = (m: MockMessage) => ({
+  id: m.id,
+  chatId: m.chatId,
+  senderId: m.senderId,
+  content: m.content,
+  createdAt: m.createdAt,
+})
+
+function addMessage(chat: MockChat, senderId: number, content: string): MockMessage {
+  const message: MockMessage = {
+    id: Math.max(0, ...db.messages.map((m) => m.id)) + 1,
+    chatId: chat.id,
+    senderId,
+    content,
+    createdAt: new Date().toISOString(),
+    readAt: null,
+  }
+  db.messages.push(message)
+  chat.lastMessageAt = message.createdAt
+  save()
+  // Same pushes as the backend's ChatEvents: the message and the chat row to both,
+  // the unread total to the recipient.
+  const recipient = otherInChat(chat, senderId)
+  for (const user of [senderId, recipient]) {
+    push(user, '/user/queue/messages', messageBody(message))
+    push(user, '/user/queue/chats', chatRow(user, chat))
+  }
+  push(recipient, '/user/queue/unread', { total: unreadTotal(recipient) })
+  return message
+}
+
+const REPLIES = [
+  'Nice! Keep going 💪',
+  'Proud of you. Same time tomorrow?',
+  'Haha, I know that feeling.',
+  'Small steps. You got this!',
+]
+
+// Mock only: the other person answers after a moment, so you can see messages arrive live.
+function replyLater(chat: MockChat, from: number): void {
+  setTimeout(() => {
+    if (!accessibleChat(from, chat.id)) return // disconnected in the meantime
+    addMessage(chat, from, REPLIES[Math.floor(Math.random() * REPLIES.length)])
+  }, 1500)
+}
+
 // ---------- Routes ----------
 
 export function mockRequest(
@@ -441,6 +603,12 @@ export function mockRequest(
           .map((c) => ({ id: c.requesterId })),
       )
 
+    case 'GET /chats':
+      return ok(chatList(me.id))
+
+    case 'GET /chats/unread':
+      return ok({ total: unreadTotal(me.id) })
+
     case 'GET /connections': // everyone I'm connected to, newest first
       return ok(
         db.connections
@@ -509,6 +677,73 @@ export function mockRequest(
     dismiss(me.id, otherId)
     save()
     return noContent()
+  }
+
+  // GET /users/{id}/presence (extra)
+  match = path.match(/^\/users\/(\d+)\/presence$/)
+  if (method === 'GET' && match) {
+    const otherId = Number(match[1])
+    if (!findUser(otherId) || !canView(me, otherId)) return notFound()
+    return ok({ id: otherId, online: ONLINE.has(otherId) })
+  }
+
+  // POST /chats/with/{userId}: start or resume
+  match = path.match(/^\/chats\/with\/(\d+)$/)
+  if (method === 'POST' && match) {
+    const otherId = Number(match[1])
+    if (!isConnected(me.id, otherId)) return notFound()
+    const [userA, userB] = [Math.min(me.id, otherId), Math.max(me.id, otherId)]
+    let chat = db.chats.find((c) => c.userA === userA && c.userB === userB)
+    if (!chat) {
+      chat = { id: Math.max(0, ...db.chats.map((c) => c.id)) + 1, userA, userB, lastMessageAt: null }
+      db.chats.push(chat)
+      save()
+    }
+    return ok({ chatId: chat.id })
+  }
+
+  // GET /chats/{id}/messages?before=&limit=, POST /chats/{id}/messages, POST /chats/{id}/read
+  match = path.match(/^\/chats\/(\d+)\/(messages|read)(\?.*)?$/)
+  if (match) {
+    const chat = accessibleChat(me.id, Number(match[1]))
+    if (!chat) return notFound()
+    const inChat = db.messages.filter((m) => m.chatId === chat.id)
+
+    if (method === 'GET' && match[2] === 'messages') {
+      const query = new URLSearchParams(match[3]?.slice(1) ?? '')
+      const before = query.get('before')
+      const limit = Math.min(Math.max(Number(query.get('limit')) || PAGE_SIZE, 1), MAX_PAGE_SIZE)
+      let older = inChat
+      if (before) {
+        const index = inChat.findIndex((m) => m.id === Number(before))
+        if (index === -1) return notFound()
+        older = inChat.slice(0, index)
+      }
+      const page = older.slice(-limit).reverse() // newest first, like the backend
+      return ok({ messages: page.map(messageBody), hasMore: older.length > limit })
+    }
+
+    if (method === 'POST' && match[2] === 'messages') {
+      const content = String(data.content ?? '')
+      if (!content.trim() || content.length > 1000) {
+        return fail(400, 'VALIDATION_FAILED', 'A message must be 1 to 1000 characters.')
+      }
+      const message = addMessage(chat, me.id, content)
+      replyLater(chat, otherInChat(chat, me.id))
+      return ok(messageBody(message), 201)
+    }
+
+    if (method === 'POST' && match[2] === 'read') {
+      const unread = inChat.filter((m) => m.senderId !== me.id && m.readAt === null)
+      if (unread.length) {
+        const now = new Date().toISOString()
+        unread.forEach((m) => (m.readAt = now))
+        save()
+        push(me.id, '/user/queue/chats', chatRow(me.id, chat))
+        push(me.id, '/user/queue/unread', { total: unreadTotal(me.id) })
+      }
+      return noContent()
+    }
   }
 
   return fail(404, 'NOT_FOUND', `Mock has no route for ${route}.`)
