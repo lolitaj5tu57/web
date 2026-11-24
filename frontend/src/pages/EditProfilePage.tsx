@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { citiesApi, meApi } from '../api/endpoints'
 import { MultiChoice, SingleChoice } from '../components/ChoiceGroup'
@@ -14,7 +14,7 @@ import {
   TONES,
 } from '../constants/options'
 import { useAuth } from '../context/useAuth'
-import type { City } from '../types/api'
+import type { City, LocationPreferences } from '../types/api'
 import {
   FIELD_NAMES,
   toBioRequest,
@@ -29,6 +29,7 @@ interface Loaded {
   form: ProfileForm
   pictureUrl: string | null
   cities: City[]
+  location: LocationPreferences
 }
 
 export function EditProfilePage() {
@@ -39,9 +40,9 @@ export function EditProfilePage() {
   // Load everything the page edits, in parallel.
   useEffect(() => {
     let cancelled = false
-    Promise.all([meApi.summary(), meApi.profile(), meApi.bio(), citiesApi.list()])
-      .then(([me, profile, bio, cities]) => {
-        if (!cancelled) setLoaded({ form: toForm(me, profile, bio), pictureUrl: me.pictureUrl, cities })
+    Promise.all([meApi.summary(), meApi.profile(), meApi.bio(), citiesApi.list(), meApi.location()])
+      .then(([me, profile, bio, cities, location]) => {
+        if (!cancelled) setLoaded({ form: toForm(me, profile, bio), pictureUrl: me.pictureUrl, cities, location })
       })
       .catch((error) => {
         if (!cancelled) setLoadError(error instanceof Error ? error.message : 'Could not load your profile.')
@@ -85,6 +86,57 @@ function ProfileEditor({
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [coordinates, setCoordinates] = useState({
+    latitude: initial.location.latitude,
+    longitude: initial.location.longitude,
+  })
+  const [radius, setRadius] = useState(String(initial.location.maxRadiusKm))
+  const [radiusError, setRadiusError] = useState<string | null>(null)
+  const [locationError, setLocationError] = useState<string | null>(null)
+  const [locating, setLocating] = useState(false)
+  const locationRequest = useRef(0)
+
+  useEffect(() => () => { locationRequest.current += 1 }, [])
+
+  function useBrowserLocation() {
+    setLocationError(null)
+    setSaved(false)
+    if (!navigator.geolocation) {
+      setLocationError('Your browser does not support location sharing. You can use your city centre instead.')
+      return
+    }
+    if (!window.isSecureContext) {
+      setLocationError('Location sharing needs a secure connection. You can use your city centre instead.')
+      return
+    }
+    const requestId = ++locationRequest.current
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (requestId !== locationRequest.current) return
+        setCoordinates({ latitude: coords.latitude, longitude: coords.longitude })
+        setLocating(false)
+      },
+      (error) => {
+        if (requestId !== locationRequest.current) return
+        setLocating(false)
+        setLocationError(error.code === 1
+          ? 'Location permission was denied. Allow it in your browser settings or use your city centre.'
+          : error.code === 3
+            ? 'Finding your location timed out. Try again or use your city centre.'
+            : 'Your location is unavailable. Try again or use your city centre.')
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    )
+  }
+
+  function useCityCentre() {
+    locationRequest.current += 1
+    setLocating(false)
+    setCoordinates({ latitude: null, longitude: null })
+    setLocationError(null)
+    setSaved(false)
+  }
 
   const missing = Object.keys(validateProfile(form)) as (keyof ProfileForm)[]
 
@@ -112,9 +164,18 @@ function ProfileEditor({
     setFormError(null)
     setSaved(false)
 
+    const maxRadiusKm = Number(radius)
+    const invalidRadius = !Number.isInteger(maxRadiusKm) || maxRadiusKm < 5 || maxRadiusKm > 200
+    setRadiusError(invalidRadius ? 'Choose a whole number from 5 to 200 km.' : null)
+    if (locating) return
+
     const firstInvalid = Object.keys(nextErrors)[0]
     if (firstInvalid) {
       document.getElementById(firstInvalid)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
+    if (invalidRadius) {
+      document.getElementById('maxRadiusKm')?.focus()
       return
     }
 
@@ -125,6 +186,8 @@ function ProfileEditor({
         meApi.updateProfile(toProfileRequest(form)),
         meApi.updateBio(toBioRequest(form)),
       ])
+      // Save the city first so clearing GPS uses the newly selected city centre.
+      await meApi.updateLocation({ ...coordinates, maxRadiusKm })
       await onSaved() // profileComplete may have changed
       setSaved(true)
     } catch (error) {
@@ -187,6 +250,35 @@ function ProfileEditor({
               </p>
             ) : null}
           </div>
+        </section>
+
+        <section className="card form-section">
+          <h2>Location</h2>
+          <p className="field-hint">
+            Choose how far away your buddy can be. Matches must be within both people's radii.
+            Your coordinates and radius are private.
+          </p>
+          <div className="field">
+            <label htmlFor="maxRadiusKm">Maximum distance (km)</label>
+            <input id="maxRadiusKm" type="number" min={5} max={200} step={1}
+              value={radius} disabled={saving}
+              onChange={(event) => { setRadius(event.target.value); setRadiusError(null); setSaved(false) }}
+              aria-invalid={Boolean(radiusError)}
+              aria-describedby={radiusError ? 'radius-error' : 'radius-hint'} />
+            <p id="radius-hint" className="field-hint">5–200 km. Default: 25 km.</p>
+            {radiusError ? <p id="radius-error" className="field-error" role="alert">{radiusError}</p> : null}
+          </div>
+          <p className="field-hint" role="status">
+            {locating ? 'Finding your location…' : coordinates.latitude === null
+              ? `Using ${form.city || 'your selected city'}'s centre.`
+              : 'Using your shared location.'}
+            {' '}Save your profile to apply changes.
+          </p>
+          <button type="button" className="btn btn-ghost" disabled={saving || locating}
+            onClick={useBrowserLocation}>Use my current location</button>
+          <button type="button" className="btn btn-ghost" disabled={saving}
+            onClick={useCityCentre}>Use city centre instead</button>
+          {locationError ? <p className="field-error" role="alert">{locationError}</p> : null}
         </section>
 
         <section className="card form-section">
@@ -295,7 +387,7 @@ function ProfileEditor({
               {profileComplete ? <Link to="/recommendations">See your matches</Link> : null}
             </p>
           ) : null}
-          <button type="submit" className="btn btn-primary" disabled={saving}>
+          <button type="submit" className="btn btn-primary" disabled={saving || locating}>
             {saving ? 'Saving…' : 'Save profile'}
           </button>
         </div>

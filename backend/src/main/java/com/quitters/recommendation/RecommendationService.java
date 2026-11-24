@@ -81,14 +81,14 @@ public class RecommendationService {
         BioEntity mine = bios.findById(me).orElseThrow(ApiException::notFound);
         Scoring.Bio myBio = Scoring.Bio.of(mine);
         Set<Long> excluded = excludedUsers(me);
-        // filter 3: same city (section 4.1)
-        List<BioEntity> sameCity = bios.findAllByCityId(mine.getCityId()).stream()
+        // filter 3: mutual radius using GPS or city centre (section 4.2)
+        List<BioEntity> nearby = bios.findWithinMutualRadius(me).stream()
                 .filter(bio -> !excluded.contains(bio.getUserId())) // filters 1, 5, 6
                 .toList();
         Map<Long, UserEntity> usersById = users
-                .findAllById(sameCity.stream().map(BioEntity::getUserId).toList()).stream()
+                .findAllById(nearby.stream().map(BioEntity::getUserId).toList()).stream()
                 .collect(Collectors.toMap(UserEntity::getId, Function.identity()));
-        return sameCity.stream()
+        return nearby.stream()
                 .filter(bio -> completeness.isComplete(usersById.get(bio.getUserId()), bio)) // 2
                 .filter(bio -> Scoring.matches(myBio, Scoring.Bio.of(bio))) // 4, section 5.3
                 .map(bio -> new Match(bio.getUserId(), Scoring.score(myBio, Scoring.Bio.of(bio))))
