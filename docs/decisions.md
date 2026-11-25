@@ -308,7 +308,7 @@ Requests list (`GET /connection-requests`) returns ids of users who sent **me** 
 ### 8.4 Extras
 
 - **Online:** count open WebSocket sessions per user (several tabs = still online, closing one tab doesn't flicker). Online status is visible to anyone who can see the profile (section 6): the page loads it from `GET /users/{id}/presence`, and live changes are pushed to everyone who can see that user (recommended, pending request or connected, same rule as section 6). Off by default, turned on with `app.online-status` (env `ONLINE_STATUS=true`).
-- **Typing:** client sends to `/app/typing` `{chatId}` at most once every 2 s while typing. Recipient hides 💬 after 3 s without a new event, or immediately when the message arrives.
+- **Typing:** client sends to `/app/typing` `{chatId}` at most once every 2 s while typing, and `{chatId, typing: false}` when the input is cleared or the message is sent. The other user in the chat gets `{chatId, userId, typing}` on `/user/queue/typing`; someone outside the chat, or no longer connected, pushes nothing. Recipient hides 💬 after 3 s without a new event, or immediately when the message arrives. Off by default, turned on with `app.typing-indicator` (env `TYPING_INDICATOR=true`).
 
 ---
 
