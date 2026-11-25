@@ -86,6 +86,9 @@ class RecommendationControllerTest {
     void gpsAllowsNearbyUsersFromDifferentCities() throws Exception {
         location(erik, 0, 25);
         assertRecommendations(mia, jonas, erik, sara);
+        as(mia, get("/users/" + erik)).andExpect(status().isOk());
+        as(mia, get("/users/" + erik + "/bio")).andExpect(status().isOk());
+        as(mia, post("/connection-requests/" + erik)).andExpect(status().isNoContent());
     }
 
     @Test
@@ -249,10 +252,9 @@ class RecommendationControllerTest {
     }
 
     @Test
-    void movingToAnotherCityEndsAccessAtOnce() throws Exception {
+    void movingOutsideMutualRadiusEndsAccessAtOnce() throws Exception {
         assertRecommendations(mia, jonas, sara);
-        jdbc.update("UPDATE bios SET city_id = (SELECT id FROM cities WHERE name = 'Tartu')"
-                + " WHERE user_id = ?", jonas);
+        location(jonas, 30000, 25);
         // Mia has not refreshed, so Jonas is still in her stored list
         assertThat(storedFor(mia)).contains(jonas + ":58.5");
         assertNoAccess(mia, jonas);
