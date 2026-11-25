@@ -72,6 +72,13 @@ export interface City {
   name: string
 }
 
+/** Editable GPS preferences; null coordinates mean use the current city's centre. */
+export interface LocationPreferences {
+  latitude: number | null
+  longitude: number | null
+  maxRadiusKm: number
+}
+
 export interface IdOnly {
   id: UserId
 }

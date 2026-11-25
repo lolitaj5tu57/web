@@ -50,6 +50,8 @@ class RecommendationControllerTest {
 
     @BeforeEach
     void createShowcaseUsers() {
+        // Exclude existing profiles from the candidate pool until the test rolls back.
+        jdbc.update("UPDATE bios SET tone = NULL WHERE tone IS NOT NULL");
         mia = user("mia", "Tallinn", "DOOMSCROLLING,SNOOZE_BUTTON", "", "READING,RUNNING",
                 "EARLY_BIRD", "DAILY_TEXTS", "GENTLE_CHEERLEADER");
         jonas = user("jonas", "Tallinn", "PROCRASTINATION", "DOOMSCROLLING,SNOOZE_BUTTON",
@@ -78,6 +80,72 @@ class RecommendationControllerTest {
         // Erik lives in Tartu
         assertRecommendations(mia, jonas, sara);
         assertThat(storedFor(mia)).containsExactly(jonas + ":58.5", sara + ":52.5");
+    }
+
+    @Test
+    void gpsAllowsNearbyUsersFromDifferentCities() throws Exception {
+        location(erik, 0, 25);
+        assertRecommendations(mia, jonas, erik, sara);
+        as(mia, get("/users/" + erik)).andExpect(status().isOk());
+        as(mia, get("/users/" + erik + "/bio")).andExpect(status().isOk());
+        as(mia, post("/connection-requests/" + erik)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void sameCityDoesNotOverrideDistantGps() throws Exception {
+        location(jonas, 30000, 25);
+        assertRecommendations(mia, sara);
+    }
+
+    @Test
+    void smallerRadiusWinsInBothDirections() throws Exception {
+        location(mia, 0, 10);
+        location(jonas, 8000, 5);
+        assertRecommendations(mia, sara);
+        as(jonas, get("/recommendations"))
+                .andExpect(jsonPath("$[?(@.id == " + mia + ")]").isEmpty());
+
+        jdbc.update("UPDATE user_locations SET max_radius_km = 10 WHERE user_id = ?", jonas);
+        assertRecommendations(mia, jonas, sara);
+        as(jonas, get("/recommendations"))
+                .andExpect(jsonPath("$[?(@.id == " + mia + ")]").isNotEmpty());
+    }
+
+    @Test
+    void radiusIsMeasuredInKilometres() throws Exception {
+        location(mia, 0, 10);
+        location(jonas, 9999, 200);
+        assertRecommendations(mia, jonas, sara);
+        jdbc.update("DELETE FROM user_locations WHERE user_id = ?", jonas);
+        location(jonas, 10001, 200);
+        assertRecommendations(mia, sara);
+    }
+
+    @Test
+    void missingLocationRowDefaultsTo25Km() throws Exception {
+        location(jonas, 26000, 200);
+        assertRecommendations(mia, sara);
+        // A saved radius without GPS must still use Mia's city centre.
+        jdbc.update("INSERT INTO user_locations (user_id, max_radius_km) VALUES (?, 30)", mia);
+        assertRecommendations(mia, jonas, sara);
+    }
+
+    @Test
+    void nullGpsFallsBackToCityAndRadiusChangesApplyOnRefresh() throws Exception {
+        location(jonas, 26000, 30);
+        jdbc.update("INSERT INTO user_locations (user_id) VALUES (?)", mia);
+        assertRecommendations(mia, sara);
+        jdbc.update("UPDATE user_locations SET max_radius_km = 30 WHERE user_id = ?", mia);
+        assertRecommendations(mia, jonas, sara);
+        jdbc.update("UPDATE user_locations SET location = NULL WHERE user_id = ?", jonas);
+        assertRecommendations(mia, jonas, sara);
+    }
+
+    void location(long userId, double metresNorthOfTallinn, int radius) {
+        jdbc.update("""
+                INSERT INTO user_locations (user_id, location, max_radius_km)
+                SELECT ?, ST_Project(location, ?, 0), ? FROM cities WHERE name = 'Tallinn'
+                """, userId, metresNorthOfTallinn, radius);
     }
 
     @Test
@@ -184,10 +252,9 @@ class RecommendationControllerTest {
     }
 
     @Test
-    void movingToAnotherCityEndsAccessAtOnce() throws Exception {
+    void movingOutsideMutualRadiusEndsAccessAtOnce() throws Exception {
         assertRecommendations(mia, jonas, sara);
-        jdbc.update("UPDATE bios SET city_id = (SELECT id FROM cities WHERE name = 'Tartu')"
-                + " WHERE user_id = ?", jonas);
+        location(jonas, 30000, 25);
         // Mia has not refreshed, so Jonas is still in her stored list
         assertThat(storedFor(mia)).contains(jonas + ":58.5");
         assertNoAccess(mia, jonas);

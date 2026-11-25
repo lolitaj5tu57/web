@@ -153,7 +153,9 @@ class DismissRaceTest {
         dismissInTheGap(request);
 
         assertNeverSeenAgain();
-        assertThat(count("SELECT count(*) FROM connections")).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM connections"
+                        + " WHERE requester_id IN (?, ?) AND addressee_id IN (?, ?)",
+                Integer.class, mia, jonas, mia, jonas)).isZero();
         assertThatThrownBy(() -> connectionService.sendRequest(jonas, mia))
                 .isInstanceOf(ApiException.class);
     }
@@ -180,7 +182,9 @@ class DismissRaceTest {
     }
 
     void assertNeverSeenAgain() {
-        assertThat(count("SELECT count(*) FROM dismissals")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM dismissals"
+                        + " WHERE user_id = ? AND dismissed_user_id = ?",
+                Integer.class, mia, jonas)).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM recommendations WHERE user_id = " + jonas
                 + " AND recommended_user_id = " + mia)).isZero();
         assertThat(count("SELECT count(*) FROM recommendations WHERE user_id = " + mia
@@ -199,6 +203,9 @@ class DismissRaceTest {
                         + " WHERE name = 'Tallinn'), ?::text[], ?::text[], '{READING}',"
                         + " 'EARLY_BIRD', '{DAILY_TEXTS}', 'GENTLE_CHEERLEADER')",
                 id, "{" + struggles + "}", "{" + beaten + "}");
+        // Keep this pair within range of each other and away from the demo profiles.
+        jdbc.update("INSERT INTO user_locations (user_id, location)"
+                + " VALUES (?, ST_SetSRID(ST_MakePoint(0, -90), 4326)::geography)", id);
         return id;
     }
 }

@@ -153,4 +153,56 @@ _TODO._
 
 ## Extra features
 
-_TODO: online status, typing indicator, proximity location._
+### Private Location Storage and Proximity-Based Matching
+
+Users can manage location preferences on the **My Profile** page:
+
+- **Use my current location** – requests browser geolocation permission and saves GPS coordinates.
+- **Use city centre instead** – clears GPS coordinates and uses the centre of the city selected in the user's bio.
+- **Maximum distance** – sets the preferred search radius (5–200 km). Default: 25 km.
+
+Browser geolocation requires HTTPS or localhost. Changes are applied when clicking **Save profile**.
+
+#### API
+
+| Endpoint | Description |
+|---|---|
+| `GET /me/location` | Returns effective coordinates and search radius. |
+| `GET /me/location?gpsOnly=true` | Returns saved GPS preferences; coordinates are null if GPS is not shared. |
+| `PUT /me/location` | Updates location preferences. |
+
+Both coordinates must be provided together or set to `null` together. Clearing GPS restores the city-centre fallback. If neither GPS nor a city is available, the API returns `400 CITY_REQUIRED`.
+
+#### Proximity Matching
+
+Recommendations use PostGIS `ST_DWithin` to filter users by geographical distance. GPS coordinates take priority; otherwise, the city centre is used. A match must be within the smaller of both users' configured radii. This allows nearby users in different cities to match while excluding distant users in the same city.
+
+#### Database and Privacy
+
+Migration `V4` creates the `user_locations` table with an optional PostGIS `geography(Point, 4326)` location, a default 25 km radius, validation constraints and a GiST spatial index. Existing and new users receive default location preferences.
+
+GPS coordinates and search radius are private and never included in public user, profile or bio responses.
+
+#### Proximity Demo
+
+A repeatable demo is provided in [`proximity-demo.md`](proximity-demo.md). It uses seeded accounts with controlled GPS coordinates and matching profiles to demonstrate:
+
+- Matching users in different cities based on GPS proximity.
+- Excluding users outside the configured radius, even in the same city.
+- Applying the smaller of both users' search radii.
+- Updating recommendations after changing location preferences.
+
+How to test:
+
+Before running reset DB
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--seed=16"
+cd frontend
+npm run dev
+```
+Use docs/proximity-demo.md
+
+The demo includes step-by-step frontend instructions, equivalent API requests and automated verification using PostgreSQL/PostGIS.
+
+_TODO: online status, typing indicator._

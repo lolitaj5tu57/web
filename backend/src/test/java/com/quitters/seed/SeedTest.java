@@ -14,6 +14,7 @@ import com.quitters.bio.BioEntity;
 import com.quitters.bio.BioRepository;
 import com.quitters.bio.ProfileCompleteness;
 import com.quitters.location.CityService;
+import com.quitters.location.UserLocationRepository;
 import com.quitters.profile.ProfileRepository;
 import com.quitters.seed.SeedProfiles.SeedProfile;
 import com.quitters.user.UserEntity;
@@ -37,7 +38,9 @@ class SeedTest {
     private final CityService cities = mock(CityService.class);
     private final PasswordEncoder passwords = mock(PasswordEncoder.class);
     private final SeedProfiles data = new SeedProfiles();
-    private final SeedRunner runner = new SeedRunner(users, profiles, bios, cities, passwords, data);
+    private final UserLocationRepository locations = mock(UserLocationRepository.class);
+    private final SeedRunner runner = new SeedRunner(
+            users, profiles, bios, cities, passwords, data, locations);
 
     @Test
     void seedIsOptInAndSkipsExistingUsers() {

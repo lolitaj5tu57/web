@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import org.springframework.stereotype.Component;
 
@@ -20,6 +22,17 @@ public class SeedProfiles {
             "Kohtla-Järve", "Jõhvi", "Viljandi", "Rakvere", "Haapsalu", "Kuressaare");
     private static final List<String> NAMES = List.of("Alex", "Robin", "Chris", "Sam", "Taylor",
             "Jamie", "Morgan", "Casey", "Jordan", "Riley", "Avery", "Charlie");
+    private static final List<String> PROXIMITY_NAMES =
+            List.of("near", "mutual", "far", "farbuddy");
+    private static final Map<String, SeedLocation> PROXIMITY_LOCATIONS = Map.of(
+            "near@quitters.test", new SeedLocation(59.5090, 24.7536, 25),
+            "mutual@quitters.test", new SeedLocation(59.5720, 24.7536, 10),
+            "far@quitters.test", new SeedLocation(59.7970, 24.7536, 50),
+            "farbuddy@quitters.test", new SeedLocation(59.8060, 24.7536, 50));
+
+    public Optional<SeedLocation> locationFor(String email) {
+        return Optional.ofNullable(PROXIMITY_LOCATIONS.get(email));
+    }
 
     public List<SeedProfile> generate(int count) {
         if (count < 6) {
@@ -29,6 +42,14 @@ public class SeedProfiles {
         Random random = new Random(42);
         while (result.size() < count) {
             int index = result.size();
+            if (index >= 12 && index < 16) {
+                SeedProfile mentor = result.get(1);
+                String name = PROXIMITY_NAMES.get(index - 12);
+                result.add(demo(name, index == 12 ? "Tartu" : "Tallinn", mentor.struggles(),
+                        mentor.beaten(), mentor.instead(), mentor.chronotype(),
+                        mentor.checkInStyles(), mentor.tone()));
+                continue;
+            }
             SeedProfile template;
             if (index < 12) {
                 // Give each showcase user a strong match, including Tom, Lena and Erik.
@@ -98,5 +119,8 @@ public class SeedProfiles {
     public record SeedProfile(String email, String name, String city, List<String> struggles,
                               List<String> beaten, List<String> instead, String chronotype,
                               List<String> checkInStyles, String tone) {
+    }
+
+    public record SeedLocation(double latitude, double longitude, int maxRadiusKm) {
     }
 }

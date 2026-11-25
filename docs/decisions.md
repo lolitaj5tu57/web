@@ -348,7 +348,7 @@ All endpoints except `/auth/**` need `Authorization: Bearer <jwt>`. Errors are J
 | PUT | `/me` | `{name}` |
 | PUT | `/me/profile` | `{aboutMe, myGoal}` |
 | PUT | `/me/bio` | full bio object |
-| GET/PUT | `/me/location` | `{latitude, longitude, maxRadiusKm}` (extra) |
+| GET/PUT | `/me/location` | `{latitude, longitude, maxRadiusKm}` (extra). GET resolves city-centre fallback; `?gpsOnly=true` returns saved GPS preferences (null coordinates if absent). PUT null coordinates clears GPS. |
 | POST | `/me/picture` | multipart `file`. Replaces the old one |
 | DELETE | `/me/picture` | back to 👤 |
 | GET | `/users/{id}/picture` | image bytes, same visibility rule. Frontend loads it with fetch + blob URL (an `<img>` can't send the JWT) |

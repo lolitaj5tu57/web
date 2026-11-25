@@ -1,3 +1,5 @@
+import type { LocationPreferences } from '../types/api'
+
 // Fake backend for frontend work before the real API is ready.
 // Only used when VITE_USE_MOCKS=true (see .env.example). It follows the
 // contract in docs/decisions.md, so switching to the real backend needs no
@@ -32,6 +34,7 @@ interface MockUser {
   aboutMe: string | null
   myGoal: string | null
   bio: MockBio
+  location?: LocationPreferences
 }
 
 // One row per pair, like the connections table: a request (PENDING) or a connection (ACCEPTED)
@@ -92,6 +95,36 @@ const CITIES = [
   'Tallinn', 'Tartu', 'Narva', 'Pärnu', 'Kohtla-Järve',
   'Jõhvi', 'Viljandi', 'Rakvere', 'Haapsalu', 'Kuressaare',
 ].map((name, i) => ({ id: i + 1, name }))
+
+const CITY_CENTRES: Record<string, [number, number]> = {
+  Tallinn: [59.4370, 24.7536], Tartu: [58.3776, 26.7290], Narva: [59.3797, 28.1791],
+  Pärnu: [58.3859, 24.4971], 'Kohtla-Järve': [59.3986, 27.2731], Jõhvi: [59.3592, 27.4211],
+  Viljandi: [58.3639, 25.5900], Rakvere: [59.3464, 26.3558], Haapsalu: [58.9431, 23.5414],
+  Kuressaare: [58.2481, 22.5039],
+}
+
+function preferences(user: MockUser): LocationPreferences {
+  return user.location ?? { latitude: null, longitude: null, maxRadiusKm: 25 }
+}
+
+function effectiveLocation(user: MockUser): LocationPreferences {
+  const saved = preferences(user)
+  const centre = CITY_CENTRES[user.bio.city ?? '']
+  return saved.latitude !== null || !centre ? saved
+    : { ...saved, latitude: centre[0], longitude: centre[1] }
+}
+
+function withinMutualRadius(first: MockUser, second: MockUser): boolean {
+  const a = effectiveLocation(first)
+  const b = effectiveLocation(second)
+  if (a.latitude === null || a.longitude === null || b.latitude === null || b.longitude === null) return false
+  const radians = (value: number) => value * Math.PI / 180
+  const haversine = Math.sin(radians(b.latitude - a.latitude) / 2) ** 2
+    + Math.cos(radians(a.latitude)) * Math.cos(radians(b.latitude))
+    * Math.sin(radians(b.longitude - a.longitude) / 2) ** 2
+  const distanceKm = 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, haversine)))
+  return distanceKm <= Math.min(a.maxRadiusKm, b.maxRadiusKm)
+}
 
 // ---------- Seed data ----------
 
@@ -359,7 +392,7 @@ function recommendationsFor(me: MockUser): number[] {
       (other) =>
         other.id !== me.id &&
         isComplete(other) &&
-        other.bio.city === me.bio.city && // decisions 4.1: same city
+          withinMutualRadius(me, other) &&
         hasHabitLink(me.bio, other.bio) &&
         !dismissedEitherWay(me.id, other.id) &&
         !connectionBetween(me.id, other.id), // already in Requests or Connections
@@ -550,6 +583,23 @@ export function mockRequest(
       return ok(profile(me))
     case 'GET /me/bio':
       return ok(bio(me))
+      case 'GET /me/location':
+        return ok(path.includes('gpsOnly=true') ? preferences(me) : effectiveLocation(me))
+      case 'PUT /me/location': {
+        const { latitude, longitude, maxRadiusKm } = data
+        const validCoordinate = (value: unknown, min: number, max: number) =>
+          typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+        if (typeof maxRadiusKm !== 'number' || !Number.isInteger(maxRadiusKm)
+          || maxRadiusKm < 5 || maxRadiusKm > 200
+          || !((latitude === null && longitude === null)
+            || (validCoordinate(latitude, -90, 90) && validCoordinate(longitude, -180, 180)))) {
+          return fail(400, 'VALIDATION_FAILED', 'Use valid coordinates and a radius from 5 to 200 km.')
+        }
+        if (latitude === null && !me.bio.city) return fail(400, 'CITY_REQUIRED', 'Select a city first.')
+        me.location = { latitude, longitude, maxRadiusKm } as LocationPreferences
+        save()
+        return ok(effectiveLocation(me))
+      }
     case 'PUT /me': {
       const name = String(data.name ?? '').trim()
       if (name.length < 2 || name.length > 30) {

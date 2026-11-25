@@ -64,6 +64,9 @@ class RecommendationRaceTest {
                         + " WHERE name = 'Tallinn'), ?::text[], ?::text[], '{READING}', ?,"
                         + " '{DAILY_TEXTS}', 'GENTLE_CHEERLEADER')",
                 id, "{" + struggles + "}", "{" + beaten + "}", chronotype);
+        // Keep this pair within range of each other and away from the demo profiles.
+        jdbc.update("INSERT INTO user_locations (user_id, location)"
+                + " VALUES (?, ST_SetSRID(ST_MakePoint(0, -90), 4326)::geography)", id);
         return id;
     }
 }
