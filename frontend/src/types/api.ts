@@ -109,6 +109,14 @@ export interface UnreadTotal {
   total: number
 }
 
+// ---- Typing indicator (extra) ----
+/** Pushed to /user/queue/typing. The client sends {chatId} to /app/typing while typing. */
+export interface TypingEvent {
+  chatId: number
+  userId: UserId
+  typing: boolean
+}
+
 // ---- Online status (extra, off unless the backend runs with ONLINE_STATUS=true) ----
 export interface Presence {
   id: UserId

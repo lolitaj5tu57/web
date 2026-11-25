@@ -7,13 +7,15 @@ import { OnlineStatus } from '../components/OnlineStatus'
 import { Spinner } from '../components/Spinner'
 import { useAuth } from '../context/useAuth'
 import { useQueue, useRealtime } from '../context/useRealtime'
-import type { Message, UserSummary } from '../types/api'
+import type { Message, TypingEvent, UserSummary } from '../types/api'
 import { formatFullDate, formatMessageTime } from '../utils/dates'
 import { errorMessage } from '../utils/errors'
 import { NotFoundPage } from './NotFoundPage'
 
 const MAX_LENGTH = 1000 // same limit as the backend
 const NEAR_BOTTOM_PX = 120
+const TYPING_SEND_EVERY_MS = 2000 // decisions 8.4: at most one "typing" event every 2 s
+const TYPING_HIDE_AFTER_MS = 3000 // ...and 💬 hides after 3 s without a new one
 
 /** Adds messages to a list without duplicates, oldest first. */
 function merge(current: Message[], incoming: Message[]): Message[] {
@@ -46,7 +48,7 @@ async function loadChat(chatId: number) {
 
 function ChatView({ chatId }: { chatId: number }) {
   const { account } = useAuth()
-  const { connected } = useRealtime()
+  const { connected, send: sendEvent } = useRealtime()
   const myId = account?.id
 
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -60,6 +62,10 @@ function ChatView({ chatId }: { chatId: number }) {
   const [sendError, setSendError] = useState<string | null>(null)
   // After a disconnect the chat answers 404: no more sending
   const [closed, setClosed] = useState(false)
+  // Extra: the other person is typing (💬)
+  const [otherTyping, setOtherTyping] = useState(false)
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const lastTypingSent = useRef(0)
 
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -113,9 +119,52 @@ function ChatView({ chatId }: { chatId: number }) {
     // Follow the conversation, unless I scrolled up to read older messages
     scrollPlan.current = nearBottom || message.senderId === myId ? 'bottom' : 'keep'
     setMessages((current) => merge(current, [message]))
-    // I'm looking at it, so it's read right away (keeps the badge at 0)
-    if (message.senderId !== myId) chatsApi.markRead(chatId).catch(() => {})
+    if (message.senderId !== myId) {
+      // The message arrived, so they're not typing it anymore
+      clearTimeout(typingTimer.current)
+      setOtherTyping(false)
+      // I'm looking at it, so it's read right away (keeps the badge at 0)
+      chatsApi.markRead(chatId).catch(() => {})
+    }
   })
+
+  // ---- Extra: 💬 while the other person types ----
+  useQueue<TypingEvent>('/user/queue/typing', (event) => {
+    if (event.chatId !== chatId || event.userId === myId) return
+    clearTimeout(typingTimer.current)
+    setOtherTyping(event.typing)
+    // No new event for 3 s = they stopped typing
+    if (event.typing) typingTimer.current = setTimeout(() => setOtherTyping(false), TYPING_HIDE_AFTER_MS)
+  })
+  useEffect(() => () => clearTimeout(typingTimer.current), [])
+
+  // When 💬 appears and I'm reading the end of the chat, keep it in view
+  useLayoutEffect(() => {
+    const list = listRef.current
+    if (!otherTyping || !list) return
+    if (list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM_PX * 2) {
+      list.scrollTop = list.scrollHeight
+    }
+  }, [otherTyping])
+
+  // Tell the other person I'm typing, but not on every key: at most once every 2 s
+  function onDraftChange(value: string) {
+    setDraft(value)
+    const now = Date.now()
+    if (!value.trim()) {
+      stopTyping() // I erased everything: hide my 💬 right away
+    } else if (now - lastTypingSent.current > TYPING_SEND_EVERY_MS) {
+      lastTypingSent.current = now
+      sendEvent('/app/typing', { chatId })
+    }
+  }
+
+  // {typing: false} hides my 💬 for the other person at once, instead of after 3 s (decisions 8.4)
+  function stopTyping() {
+    if (lastTypingSent.current === 0) return // I wasn't "typing"
+    lastTypingSent.current = 0
+    sendEvent('/app/typing', { chatId, typing: false })
+  }
 
   // ---- Scroll, right after React updates the list and before the browser paints ----
   useLayoutEffect(() => {
@@ -157,6 +206,7 @@ function ChatView({ chatId }: { chatId: number }) {
       scrollPlan.current = 'bottom'
       setMessages((current) => merge(current, [message]))
       setDraft('')
+      stopTyping() // sent: I'm not typing anymore
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) setClosed(true)
       else setSendError(errorMessage(error, 'Could not send the message.'))
@@ -225,6 +275,11 @@ function ChatView({ chatId }: { chatId: number }) {
             </div>
           )
         })}
+        {otherTyping ? (
+          <p className="typing-indicator" role="status">
+            <span aria-hidden="true">💬</span> {name} is typing…
+          </p>
+        ) : null}
       </div>
 
       {closed ? (
@@ -241,7 +296,7 @@ function ChatView({ chatId }: { chatId: number }) {
             maxLength={MAX_LENGTH}
             placeholder={`Message ${name}`}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => onDraftChange(event.target.value)}
             onKeyDown={onKeyDown}
           />
           <button type="submit" className="btn btn-primary" disabled={sending || !draft.trim()}>

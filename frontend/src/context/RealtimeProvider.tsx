@@ -10,6 +10,7 @@ const QUEUES: Queue[] = [
   '/user/queue/chats',
   '/user/queue/unread',
   '/user/queue/presence',
+  '/user/queue/typing',
 ]
 
 // http://localhost:8080 -> ws://localhost:8080/ws (and https -> wss)
@@ -25,6 +26,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const [connected, setConnected] = useState(false)
   // Who listens to which queue. A ref, not state: adding a listener must not re-render the app.
   const listeners = useRef(new Map<Queue, Set<QueueHandler>>())
+  // How to send to the server right now (null while not connected). A ref, so send() never changes.
+  const sender = useRef<((destination: string, body: unknown) => void) | null>(null)
 
   // Calls every listener of a queue with the event.
   const deliver = useCallback((queue: Queue, payload: unknown) => {
@@ -39,16 +42,18 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     if (import.meta.env.VITE_USE_MOCKS === 'true') {
       let stop = () => {}
       let cancelled = false
-      void import('../api/mock').then(({ onMockPush }) => {
+      void import('../api/mock').then(({ onMockPush, mockSend }) => {
         if (cancelled) return
         stop = onMockPush((target, queue, payload) => {
           if (target === userId) deliver(queue as Queue, payload) // only MY events
         })
+        sender.current = (destination, body) => mockSend(userId, destination, body)
         setConnected(true)
       })
       return () => {
         cancelled = true
         stop()
+        sender.current = null
         setConnected(false)
       }
     }
@@ -62,18 +67,23 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       connectHeaders: { Authorization: `Bearer ${token}` },
       reconnectDelay: 5000, // connection lost: try again every 5 seconds
       onConnect: () => {
+        sender.current = (destination, body) => client.publish({ destination, body: JSON.stringify(body) })
         setConnected(true)
         // Subscribe to every queue once. Runs again after a reconnect, so it re-subscribes too.
         for (const queue of QUEUES) {
           client.subscribe(queue, (frame) => deliver(queue, JSON.parse(frame.body)))
         }
       },
-      onWebSocketClose: () => setConnected(false),
+      onWebSocketClose: () => {
+        sender.current = null
+        setConnected(false)
+      },
     })
     client.activate()
 
     // Logout (status changes) or app closed: close the connection.
     return () => {
+      sender.current = null
       void client.deactivate()
       setConnected(false)
     }
@@ -89,6 +99,11 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const value = useMemo(() => ({ connected, subscribe }), [connected, subscribe])
+  // Offline: the event is simply dropped (typing is "nice to have", never worth an error).
+  const send = useCallback((destination: `/app/${string}`, body: unknown) => {
+    sender.current?.(destination, body)
+  }, [])
+
+  const value = useMemo(() => ({ connected, subscribe, send }), [connected, subscribe, send])
   return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>
 }
