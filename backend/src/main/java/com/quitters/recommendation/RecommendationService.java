@@ -90,9 +90,8 @@ public class RecommendationService {
                 .collect(Collectors.toMap(UserEntity::getId, Function.identity()));
         return sameCity.stream()
                 .filter(bio -> completeness.isComplete(usersById.get(bio.getUserId()), bio)) // 2
-                .filter(bio -> Scoring.linked(myBio, Scoring.Bio.of(bio))) // filter 4
+                .filter(bio -> Scoring.matches(myBio, Scoring.Bio.of(bio))) // 4, section 5.3
                 .map(bio -> new Match(bio.getUserId(), Scoring.score(myBio, Scoring.Bio.of(bio))))
-                .filter(match -> match.score() >= Scoring.MIN_SCORE) // section 5.3
                 .sorted(Comparator.comparingDouble(Match::score).reversed()
                         .thenComparingLong(Match::userId)) // tie: lower id first
                 .limit(MAX_RESULTS)

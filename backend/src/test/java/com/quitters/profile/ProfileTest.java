@@ -12,7 +12,7 @@ import com.quitters.exception.ApiException;
 import com.quitters.exception.ErrorHandler;
 import com.quitters.profile.dto.ProfileResponse;
 import com.quitters.profile.dto.ProfileUpdateRequest;
-import com.quitters.recommendation.RecommendationRepository;
+import com.quitters.recommendation.RecommendationCheck;
 import com.quitters.user.UserEntity;
 import com.quitters.user.UserRepository;
 import jakarta.validation.Validation;
@@ -26,12 +26,12 @@ class ProfileTest {
 
     private final ProfileRepository profiles = mock(ProfileRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final RecommendationRepository recommendations =
-            mock(RecommendationRepository.class);
+    private final RecommendationCheck recommendationCheck =
+            mock(RecommendationCheck.class);
     private final ConnectionRepository connections = mock(ConnectionRepository.class);
 
     private final AccessService accessService =
-            new AccessService(recommendations, connections);
+            new AccessService(recommendationCheck, connections);
 
     private final ProfileService service =
             new ProfileService(profiles, new ProfileMapper(), users, accessService);
@@ -108,8 +108,8 @@ class ProfileTest {
         entity.setAboutMe("Hello");
 
         when(users.existsById(1L)).thenReturn(true);
-        when(recommendations
-                .existsByIdUserIdAndIdRecommendedUserId(2L, 1L))
+        when(recommendationCheck
+                .stillRecommended(2L, 1L))
                 .thenReturn(true);
         when(profiles.findById(1L))
                 .thenReturn(java.util.Optional.of(entity));
@@ -123,8 +123,8 @@ class ProfileTest {
         ProfileEntity entity = new ProfileEntity(1L);
 
         when(users.existsById(1L)).thenReturn(true);
-        when(recommendations
-                .existsByIdUserIdAndIdRecommendedUserId(2L, 1L))
+        when(recommendationCheck
+                .stillRecommended(2L, 1L))
                 .thenReturn(false);
         when(connections
                 .existsVisibleConnectionBetweenUsers(2L, 1L))

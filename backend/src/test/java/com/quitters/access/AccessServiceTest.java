@@ -2,6 +2,8 @@ package com.quitters.access;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.quitters.TestUsers;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +21,9 @@ class AccessServiceTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    EntityManager entityManager;
 
     long mia;
     long tom;
@@ -49,6 +54,18 @@ class AccessServiceTest {
     }
 
     @Test
+    void aStoredRecommendationCountsOnlyWhileTheyStillMatch() {
+        jdbc.update("INSERT INTO recommendations (user_id, recommended_user_id, score)"
+                + " VALUES (?, ?, 65)", mia, tom);
+        assertThat(accessService.canView(mia, tom)).isTrue();
+        // Tom moves to Tartu; Mia has not refreshed Discover, so her row is still there
+        jdbc.update("UPDATE bios SET city_id = (SELECT id FROM cities WHERE name = 'Tartu')"
+                + " WHERE user_id = ?", tom);
+        entityManager.clear(); // a new request starts without the bios loaded above
+        assertThat(accessService.canView(mia, tom)).isFalse();
+    }
+
+    @Test
     void pendingRequestWorksBothWays() {
         connect(mia, tom, "PENDING");
         assertThat(accessService.canView(mia, tom)).isTrue();
@@ -63,8 +80,7 @@ class AccessServiceTest {
     }
 
     long createUser(String email) {
-        return jdbc.queryForObject("INSERT INTO users (email, password_hash)"
-                + " VALUES (?, 'x') RETURNING id", Long.class, email);
+        return TestUsers.matching(jdbc, email); // a recommendation row must still match
     }
 
     void connect(long requester, long addressee, String status) {

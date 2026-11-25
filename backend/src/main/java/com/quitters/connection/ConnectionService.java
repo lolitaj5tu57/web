@@ -2,7 +2,7 @@ package com.quitters.connection;
 
 import com.quitters.exception.ApiException;
 import com.quitters.recommendation.Dismissals;
-import com.quitters.recommendation.RecommendationRepository;
+import com.quitters.recommendation.RecommendationCheck;
 import com.quitters.user.UserRepository;
 import java.util.List;
 import java.util.Objects;
@@ -26,18 +26,18 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ConnectionService {
 
     private final ConnectionRepository connections;
-    private final RecommendationRepository recommendations;
+    private final RecommendationCheck recommendationCheck;
     private final Dismissals dismissals;
     private final UserRepository users;
     private final TransactionTemplate transaction;
 
     public ConnectionService(ConnectionRepository connections,
-                             RecommendationRepository recommendations,
+                             RecommendationCheck recommendationCheck,
                              Dismissals dismissals,
                              UserRepository users,
                              TransactionTemplate transaction) {
         this.connections = connections;
-        this.recommendations = recommendations;
+        this.recommendationCheck = recommendationCheck;
         this.dismissals = dismissals;
         this.users = users;
         this.transaction = transaction;
@@ -72,7 +72,8 @@ public class ConnectionService {
         if (connections.findByRequesterIdAndAddresseeId(me, them).isPresent()) {
             return; // already requested (or connected): nothing to do
         }
-        if (me == them || !recommendations.existsByIdUserIdAndIdRecommendedUserId(me, them)) {
+        // still recommended now: a stale row must not lead to a request, which opens profiles
+        if (me == them || !recommendationCheck.stillRecommended(me, them)) {
             throw ApiException.notFound();
         }
         ConnectionEntity request = new ConnectionEntity();
