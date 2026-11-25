@@ -185,14 +185,14 @@ GPS coordinates and search radius are private and never included in public user,
 
 #### Proximity Demo
 
-A repeatable demo is provided in [`proximity-demo.md`](proximity-demo.md). It uses seeded accounts with controlled GPS coordinates and matching profiles to demonstrate:
+A repeatable demo is provided in [`proximity-demo.md`](docs/proximity-demo.md). It uses seeded accounts with controlled GPS coordinates and matching profiles to demonstrate:
 
 - Matching users in different cities based on GPS proximity.
 - Excluding users outside the configured radius, even in the same city.
 - Applying the smaller of both users' search radii.
 - Updating recommendations after changing location preferences.
 
-How to test:
+**How to test:**
 
 Before running reset DB
 ```powershell
