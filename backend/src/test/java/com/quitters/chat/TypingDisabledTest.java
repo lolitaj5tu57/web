@@ -6,9 +6,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.test.annotation.DirtiesContext;
 
-// default settings: the bonus is off, so nothing handles /app/typing and nothing is pushed
-@SpringBootTest
+// the bonus switched off, so nothing handles /app/typing and nothing is pushed. Set here, not
+// left to the default, so the test also passes when TYPING_INDICATOR=true is set.
+// DirtiesContext: this app is only used here, so close it (and its database connections) after.
+@SpringBootTest(properties = "app.typing-indicator=false")
+@DirtiesContext
 class TypingDisabledTest {
 
     @Autowired

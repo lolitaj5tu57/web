@@ -81,7 +81,7 @@ export function RecommendationsPage() {
       <header className="page-header">
         <h1>Discover</h1>
         <p className="muted">
-          People in your city who fight the same habits, or already beat yours. Best match first.
+          People near you who fight the same habits, or already beat yours. Best match first.
         </p>
       </header>
 

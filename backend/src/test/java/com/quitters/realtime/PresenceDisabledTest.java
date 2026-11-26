@@ -10,11 +10,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
-// default settings: the bonus is off, so the app behaves as if it was never added
-@SpringBootTest
+// the bonus switched off, so the app behaves as if it was never added. Set here, not left to
+// the default, so the test also passes when ONLINE_STATUS=true is set in the environment.
+// DirtiesContext: this app is only used here, so close it (and its database connections) after.
+@SpringBootTest(properties = "app.online-status=false")
 @AutoConfigureMockMvc
+@DirtiesContext
 class PresenceDisabledTest {
 
     @Autowired
