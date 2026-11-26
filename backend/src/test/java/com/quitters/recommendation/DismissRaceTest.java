@@ -90,8 +90,8 @@ class DismissRaceTest {
 
     @BeforeEach
     void miaAndJonasAreRecommendedToEachOther() {
-        mia = user("mia", "DOOMSCROLLING,SNOOZE_BUTTON", "");
-        jonas = user("jonas", "PROCRASTINATION", "DOOMSCROLLING,SNOOZE_BUTTON");
+        mia = user("mia", "DOOMSCROLLING,COUCH_POTATOING", "");
+        jonas = user("jonas", "PROCRASTINATION", "DOOMSCROLLING,COUCH_POTATOING");
         assertThat(recommendationService.recommend(mia)).containsExactly(jonas);
         assertThat(recommendationService.recommend(jonas)).containsExactly(mia);
     }
@@ -200,7 +200,7 @@ class DismissRaceTest {
                 + " VALUES (?, 'x', ?) RETURNING id", Long.class, name + "@dismiss-race.test", name);
         jdbc.update("INSERT INTO bios (user_id, city_id, struggles, beaten, instead, chronotype,"
                         + " check_in_styles, tone) VALUES (?, (SELECT id FROM cities"
-                        + " WHERE name = 'Tallinn'), ?::text[], ?::text[], '{READING}',"
+                        + " WHERE name = 'Tallinn'), ?::text[], ?::text[], '{JIGSAW_PUZZLES}',"
                         + " 'EARLY_BIRD', '{DAILY_TEXTS}', 'GENTLE_CHEERLEADER')",
                 id, "{" + struggles + "}", "{" + beaten + "}");
         // Keep this pair within range of each other and away from the demo profiles.

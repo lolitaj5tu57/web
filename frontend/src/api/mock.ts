@@ -82,7 +82,7 @@ export interface MockResult {
 
 const STORAGE_KEY = 'quitters.mock'
 // Bump this when the shape of MockDb or the seed changes: old saved data is thrown away.
-const VERSION = 3
+const VERSION = 4
 const PASSWORD = 'Password123!'
 
 const MIN_SCORE = 40 // decisions 5.3
@@ -152,9 +152,9 @@ function seed(): MockDb {
   const users = [
     person(1, 'Mia', 'Trying to get my mornings back.', 'Phone out of the bedroom by 23:00', {
       city: 'Tallinn',
-      struggles: ['DOOMSCROLLING', 'SNOOZE_BUTTON'],
+      struggles: ['DOOMSCROLLING', 'COUCH_POTATOING'],
       beaten: [],
-      instead: ['READING', 'RUNNING'],
+      instead: ['JIGSAW_PUZZLES', 'ICE_SWIMMING'],
       chronotype: 'EARLY_BIRD',
       checkInStyles: ['DAILY_TEXTS'],
       tone: 'GENTLE_CHEERLEADER',
@@ -162,8 +162,8 @@ function seed(): MockDb {
     person(2, 'Jonas', 'Quit doomscrolling two years ago, happy to help.', 'Finish my thesis', {
       city: 'Tallinn',
       struggles: ['PROCRASTINATION'],
-      beaten: ['DOOMSCROLLING', 'SNOOZE_BUTTON'],
-      instead: ['READING', 'CO_WORKING'],
+      beaten: ['DOOMSCROLLING', 'COUCH_POTATOING'],
+      instead: ['JIGSAW_PUZZLES', 'LEGO_BUILDING'],
       chronotype: 'EARLY_BIRD',
       checkInStyles: ['DAILY_TEXTS', 'WEEKLY_CALL'],
       tone: 'STRICT_DRILL_SERGEANT',
@@ -172,14 +172,14 @@ function seed(): MockDb {
       city: 'Tallinn',
       struggles: ['DOOMSCROLLING', 'SUGAR_SNACKING'],
       beaten: [],
-      instead: ['READING', 'RUNNING', 'COOKING'],
+      instead: ['JIGSAW_PUZZLES', 'ICE_SWIMMING', 'KNITTING'],
       chronotype: 'FLEXIBLE',
       checkInStyles: ['DAILY_TEXTS'],
       tone: 'GENTLE_CHEERLEADER',
     }),
-    person(4, 'Lena', 'Overthinker, recovering snoozer.', 'Up at 7 every weekday', {
+    person(4, 'Lena', 'Third coffee, still on the couch.', 'Up at 7 every weekday', {
       city: 'Tallinn',
-      struggles: ['SNOOZE_BUTTON', 'PROCRASTINATION', 'OVERTHINKING'],
+      struggles: ['COUCH_POTATOING', 'PROCRASTINATION', 'COFFEE_OVERLOAD'],
       beaten: [],
       instead: ['GYM'],
       chronotype: 'NIGHT_OWL',
@@ -189,7 +189,7 @@ function seed(): MockDb {
     person(5, 'Tom', 'One more game, every night.', 'Bed before 1am', {
       city: 'Tallinn',
       struggles: ['GAMING_MARATHONS'],
-      beaten: ['TAKEOUT_EVERY_NIGHT'],
+      beaten: ['FRIDGE_STARING'],
       instead: ['GYM'],
       chronotype: 'NIGHT_OWL',
       checkInStyles: ['WEEKLY_CALL'],
@@ -198,26 +198,26 @@ function seed(): MockDb {
     person(6, 'Erik', 'Beat my phone habit, now fighting deadlines.', 'Submit things on time', {
       city: 'Tartu', // same bio as Jonas, but too far from Mia
       struggles: ['PROCRASTINATION'],
-      beaten: ['DOOMSCROLLING', 'SNOOZE_BUTTON'],
-      instead: ['READING', 'CO_WORKING'],
+      beaten: ['DOOMSCROLLING', 'COUCH_POTATOING'],
+      instead: ['JIGSAW_PUZZLES', 'LEGO_BUILDING'],
       chronotype: 'EARLY_BIRD',
       checkInStyles: ['DAILY_TEXTS', 'WEEKLY_CALL'],
       tone: 'STRICT_DRILL_SERGEANT',
     }),
-    person(7, 'Karl', 'Phone in hand from wake-up to bedtime.', 'One hour screen-free a day', {
+    person(7, 'Karl', 'Forty tabs open and a feed in the other hand.', 'One hour screen-free a day', {
       city: 'Tallinn',
-      struggles: ['DOOMSCROLLING', 'PHONE_CHECKING'],
+      struggles: ['DOOMSCROLLING', 'TAB_HOARDING'],
       beaten: [],
-      instead: ['RUNNING', 'HIKING'],
+      instead: ['ICE_SWIMMING', 'SCUBA_DIVING'],
       chronotype: 'EARLY_BIRD',
       checkInStyles: ['DAILY_TEXTS'],
       tone: 'EITHER_WORKS',
     }),
-    person(8, 'Anna', 'Used to hit snooze five times. Not anymore.', 'Keep the streak going', {
+    person(8, 'Anna', 'Former couch potato. Now I just get up and go.', 'Keep the streak going', {
       city: 'Tallinn',
-      struggles: ['REVENGE_BEDTIME'],
-      beaten: ['SNOOZE_BUTTON'],
-      instead: ['READING', 'JOURNALING'],
+      struggles: ['NAIL_BITING'],
+      beaten: ['COUCH_POTATOING'],
+      instead: ['JIGSAW_PUZZLES', 'BEEKEEPING'],
       chronotype: 'EARLY_BIRD',
       checkInStyles: ['DAILY_TEXTS'],
       tone: 'GENTLE_CHEERLEADER',
@@ -241,9 +241,9 @@ function seed(): MockDb {
 // something to load. The last two are from Anna and unread, so Mia sees a badge.
 function seedMessages(): MockMessage[] {
   const lines = [
-    [8, 'Hey Mia! Saw we both fight the snooze button 😅'],
-    [1, 'Haha yes. Five alarms most mornings.'],
-    [8, 'I used to be the same. Phone across the room fixed it for me.'],
+    [8, 'Hey Mia! Saw you fight the couch too 😅'],
+    [1, 'Haha yes. It wins most evenings.'],
+    [8, 'I used to be the same. Shoes by the door fixed it for me.'],
     [1, 'Okay, trying that tonight.'],
     [8, 'Daily check-in tomorrow at 7?'],
     [1, 'Deal!'],
@@ -253,7 +253,7 @@ function seedMessages(): MockMessage[] {
   const total = 40
   return Array.from({ length: total }, (_, i) => {
     const [senderId, content] = i >= total - 2
-      ? [8, i === total - 1 ? 'How did this morning go?' : 'Up at 7 today, no snooze 💪']
+      ? [8, i === total - 1 ? 'How did this morning go?' : 'Out the door at 7 today 💪']
       : lines[i % lines.length]
     const createdAt = new Date(start + ((now - start - 60_000) * i) / (total - 1)).toISOString()
     return {

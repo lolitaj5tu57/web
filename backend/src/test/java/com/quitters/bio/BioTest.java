@@ -64,7 +64,7 @@ class BioTest {
     @Test
     void validUpdatePersistsAllFieldsAndReturnsResolvedCity() {
         BioUpdateRequest request = withList("struggles",
-                List.of("DOOMSCROLLING", "OVERTHINKING"));
+                List.of("DOOMSCROLLING", "COFFEE_OVERLOAD"));
         when(bios.findById(1L)).thenReturn(Optional.empty());
         when(cities.resolveCityId("Tallinn")).thenReturn(10L);
         when(cities.resolveCityName(10L)).thenReturn("Tallinn");
@@ -114,7 +114,7 @@ class BioTest {
         String value = switch (field) {
             case "struggles" -> "DOOMSCROLLING";
             case "beaten" -> "PROCRASTINATION";
-            case "instead" -> "READING";
+            case "instead" -> "JIGSAW_PUZZLES";
             default -> "DAILY_TEXTS";
         };
         assertInvalidBio(withList(field, List.of(value, value)));
@@ -160,7 +160,7 @@ class BioTest {
     @Test
     void blankRequiredStringsAreRejected() {
         BioUpdateRequest request = new BioUpdateRequest(" ", List.of("DOOMSCROLLING"), null,
-                List.of("READING"), " ", List.of("DAILY_TEXTS"), " ");
+                List.of("JIGSAW_PUZZLES"), " ", List.of("DAILY_TEXTS"), " ");
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             assertThat(factory.getValidator().validate(request))
                     .extracting(violation -> violation.getPropertyPath().toString())
@@ -183,7 +183,7 @@ class BioTest {
         return new BioUpdateRequest("Tallinn",
                 field.equals("struggles") ? values : List.of("DOOMSCROLLING"),
                 field.equals("beaten") ? values : List.of("PROCRASTINATION"),
-                field.equals("instead") ? values : List.of("READING"), "EARLY_BIRD",
+                field.equals("instead") ? values : List.of("JIGSAW_PUZZLES"), "EARLY_BIRD",
                 field.equals("checkInStyles") ? values : List.of("DAILY_TEXTS"), "EITHER_WORKS");
     }
 
@@ -205,7 +205,7 @@ class BioTest {
     @Test
     void omittedBeatenDefaultsToEmptyList() {
         BioUpdateRequest request = new BioUpdateRequest("Tallinn", List.of("DOOMSCROLLING"),
-                null, List.of("READING"), "EARLY_BIRD", List.of("DAILY_TEXTS"), "EITHER_WORKS");
+                null, List.of("JIGSAW_PUZZLES"), "EARLY_BIRD", List.of("DAILY_TEXTS"), "EITHER_WORKS");
 
         assertThat(request.beaten()).isEmpty();
         try (var factory = Validation.buildDefaultValidatorFactory()) {
@@ -237,7 +237,7 @@ class BioTest {
                   "city": "Tallinn",
                   "struggles": [null],
                   "beaten": [],
-                  "instead": ["READING"],
+                  "instead": ["JIGSAW_PUZZLES"],
                   "chronotype": "EARLY_BIRD",
                   "checkInStyles": ["DAILY_TEXTS"],
                   "tone": "EITHER_WORKS"

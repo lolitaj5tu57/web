@@ -10,16 +10,16 @@ import org.junit.jupiter.api.Test;
 // Plain unit tests: Scoring needs no Spring and no database.
 class ScoringTest {
 
-    static final Scoring.Bio MIA = bio("DOOMSCROLLING,SNOOZE_BUTTON", "", "READING,RUNNING",
+    static final Scoring.Bio MIA = bio("DOOMSCROLLING,COUCH_POTATOING", "", "JIGSAW_PUZZLES,ICE_SWIMMING",
             "EARLY_BIRD", "DAILY_TEXTS", "GENTLE_CHEERLEADER");
-    static final Scoring.Bio JONAS = bio("PROCRASTINATION", "DOOMSCROLLING,SNOOZE_BUTTON",
-            "READING,CO_WORKING", "EARLY_BIRD", "DAILY_TEXTS,WEEKLY_CALL",
+    static final Scoring.Bio JONAS = bio("PROCRASTINATION", "DOOMSCROLLING,COUCH_POTATOING",
+            "JIGSAW_PUZZLES,LEGO_BUILDING", "EARLY_BIRD", "DAILY_TEXTS,WEEKLY_CALL",
             "STRICT_DRILL_SERGEANT");
     static final Scoring.Bio SARA = bio("DOOMSCROLLING,SUGAR_SNACKING", "",
-            "READING,RUNNING,COOKING", "FLEXIBLE", "DAILY_TEXTS", "GENTLE_CHEERLEADER");
-    static final Scoring.Bio LENA = bio("SNOOZE_BUTTON,PROCRASTINATION,OVERTHINKING", "", "GYM",
+            "JIGSAW_PUZZLES,ICE_SWIMMING,KNITTING", "FLEXIBLE", "DAILY_TEXTS", "GENTLE_CHEERLEADER");
+    static final Scoring.Bio LENA = bio("COUCH_POTATOING,PROCRASTINATION,COFFEE_OVERLOAD", "", "GYM",
             "NIGHT_OWL", "WEEKLY_CALL", "STRICT_DRILL_SERGEANT");
-    static final Scoring.Bio TOM = bio("GAMING_MARATHONS", "TAKEOUT_EVERY_NIGHT", "GYM",
+    static final Scoring.Bio TOM = bio("GAMING_MARATHONS", "FRIDGE_STARING", "GYM",
             "NIGHT_OWL", "WEEKLY_CALL", "STRICT_DRILL_SERGEANT");
 
     @Test
@@ -38,7 +38,7 @@ class ScoringTest {
 
     @Test
     void weakMatchMiaAndLenaIs12point5AndBelowTheMinimum() {
-        // linked (both fight the snooze button), but nothing else in common
+        // linked (both fight couch potatoing), but nothing else in common
         assertThat(Scoring.linked(MIA, LENA)).isTrue();
         assertThat(Scoring.score(MIA, LENA)).isEqualTo(12.5).isLessThan(Scoring.MIN_SCORE);
     }
@@ -62,11 +62,11 @@ class ScoringTest {
 
     @Test
     void flexibleAndEitherWorksMatchAnything() {
-        Scoring.Bio owl = bio("DOOMSCROLLING", "", "READING", "NIGHT_OWL", "DAILY_TEXTS",
+        Scoring.Bio owl = bio("DOOMSCROLLING", "", "JIGSAW_PUZZLES", "NIGHT_OWL", "DAILY_TEXTS",
                 "STRICT_DRILL_SERGEANT");
-        Scoring.Bio easy = bio("DOOMSCROLLING", "", "READING", "FLEXIBLE", "DAILY_TEXTS",
+        Scoring.Bio easy = bio("DOOMSCROLLING", "", "JIGSAW_PUZZLES", "FLEXIBLE", "DAILY_TEXTS",
                 "EITHER_WORKS");
-        Scoring.Bio bird = bio("DOOMSCROLLING", "", "READING", "EARLY_BIRD", "DAILY_TEXTS",
+        Scoring.Bio bird = bio("DOOMSCROLLING", "", "JIGSAW_PUZZLES", "EARLY_BIRD", "DAILY_TEXTS",
                 "GENTLE_CHEERLEADER");
         // shared struggle 25 + instead 25 + check-in 5, plus chronotype 6 and tone 4 or not
         assertThat(Scoring.score(owl, easy)).isEqualTo(65);

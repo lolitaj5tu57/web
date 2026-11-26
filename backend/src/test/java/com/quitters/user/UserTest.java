@@ -91,7 +91,7 @@ class UserTest {
         BioEntity bio = new BioEntity(1L);
         bio.setCityId(1L);
         bio.setStruggles(new String[]{"DOOMSCROLLING"});
-        bio.setInstead(new String[]{"READING"});
+        bio.setInstead(new String[]{"JIGSAW_PUZZLES"});
         bio.setChronotype("EARLY_BIRD");
         bio.setCheckInStyles(new String[]{"DAILY_TEXTS"});
         bio.setTone("EITHER_WORKS");

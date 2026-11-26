@@ -52,20 +52,20 @@ class RecommendationControllerTest {
     void createShowcaseUsers() {
         // Exclude existing profiles from the candidate pool until the test rolls back.
         jdbc.update("UPDATE bios SET tone = NULL WHERE tone IS NOT NULL");
-        mia = user("mia", "Tallinn", "DOOMSCROLLING,SNOOZE_BUTTON", "", "READING,RUNNING",
+        mia = user("mia", "Tallinn", "DOOMSCROLLING,COUCH_POTATOING", "", "JIGSAW_PUZZLES,ICE_SWIMMING",
                 "EARLY_BIRD", "DAILY_TEXTS", "GENTLE_CHEERLEADER");
-        jonas = user("jonas", "Tallinn", "PROCRASTINATION", "DOOMSCROLLING,SNOOZE_BUTTON",
-                "READING,CO_WORKING", "EARLY_BIRD", "DAILY_TEXTS,WEEKLY_CALL",
+        jonas = user("jonas", "Tallinn", "PROCRASTINATION", "DOOMSCROLLING,COUCH_POTATOING",
+                "JIGSAW_PUZZLES,LEGO_BUILDING", "EARLY_BIRD", "DAILY_TEXTS,WEEKLY_CALL",
                 "STRICT_DRILL_SERGEANT");
         sara = user("sara", "Tallinn", "DOOMSCROLLING,SUGAR_SNACKING", "",
-                "READING,RUNNING,COOKING", "FLEXIBLE", "DAILY_TEXTS", "GENTLE_CHEERLEADER");
-        lena = user("lena", "Tallinn", "SNOOZE_BUTTON,PROCRASTINATION,OVERTHINKING", "", "GYM",
+                "JIGSAW_PUZZLES,ICE_SWIMMING,KNITTING", "FLEXIBLE", "DAILY_TEXTS", "GENTLE_CHEERLEADER");
+        lena = user("lena", "Tallinn", "COUCH_POTATOING,PROCRASTINATION,COFFEE_OVERLOAD", "", "GYM",
                 "NIGHT_OWL", "WEEKLY_CALL", "STRICT_DRILL_SERGEANT");
-        tom = user("tom", "Tallinn", "GAMING_MARATHONS", "TAKEOUT_EVERY_NIGHT", "GYM",
+        tom = user("tom", "Tallinn", "GAMING_MARATHONS", "FRIDGE_STARING", "GYM",
                 "NIGHT_OWL", "WEEKLY_CALL", "STRICT_DRILL_SERGEANT");
         // same bio as Jonas, but in Tartu
-        erik = user("erik", "Tartu", "PROCRASTINATION", "DOOMSCROLLING,SNOOZE_BUTTON",
-                "READING,CO_WORKING", "EARLY_BIRD", "DAILY_TEXTS,WEEKLY_CALL",
+        erik = user("erik", "Tartu", "PROCRASTINATION", "DOOMSCROLLING,COUCH_POTATOING",
+                "JIGSAW_PUZZLES,LEGO_BUILDING", "EARLY_BIRD", "DAILY_TEXTS,WEEKLY_CALL",
                 "STRICT_DRILL_SERGEANT");
     }
 
@@ -234,7 +234,7 @@ class RecommendationControllerTest {
         for (int i = 0; i < 12; i++) {
             // identical to Jonas, so every twin scores 58.5
             twins.add(user("twin" + i, "Tallinn", "PROCRASTINATION",
-                    "DOOMSCROLLING,SNOOZE_BUTTON", "READING,CO_WORKING", "EARLY_BIRD",
+                    "DOOMSCROLLING,COUCH_POTATOING", "JIGSAW_PUZZLES,LEGO_BUILDING", "EARLY_BIRD",
                     "DAILY_TEXTS,WEEKLY_CALL", "STRICT_DRILL_SERGEANT"));
         }
         List<Long> expected = new ArrayList<>(List.of(jonas));
