@@ -307,8 +307,8 @@ Requests list (`GET /connection-requests`) returns ids of users who sent **me** 
 
 ### 8.4 Extras
 
-- **Online:** count open WebSocket sessions per user (several tabs = still online, closing one tab doesn't flicker). Online status is visible to anyone who can see the profile (section 6): the page loads it from `GET /users/{id}/presence`, and live changes are pushed to everyone who can see that user (recommended, pending request or connected, same rule as section 6). Off by default, turned on with `app.online-status` (env `ONLINE_STATUS=true`).
-- **Typing:** client sends to `/app/typing` `{chatId}` at most once every 2 s while typing, and `{chatId, typing: false}` when the input is cleared or the message is sent. The other user in the chat gets `{chatId, userId, typing}` on `/user/queue/typing`; someone outside the chat, or no longer connected, pushes nothing. Recipient hides 💬 after 3 s without a new event, or immediately when the message arrives. Off by default, turned on with `app.typing-indicator` (env `TYPING_INDICATOR=true`).
+- **Online:** count open WebSocket sessions per user (several tabs = still online, closing one tab doesn't flicker). Online status is visible to anyone who can see the profile (section 6): the page loads it from `GET /users/{id}/presence`, and live changes are pushed to everyone who can see that user (recommended, pending request or connected, same rule as section 6). On by default, switched off with `app.online-status` (env `ONLINE_STATUS=false`).
+- **Typing:** client sends to `/app/typing` `{chatId}` at most once every 2 s while typing, and `{chatId, typing: false}` when the input is cleared or the message is sent. The other user in the chat gets `{chatId, userId, typing}` on `/user/queue/typing`; someone outside the chat, or no longer connected, pushes nothing. Recipient hides 💬 after 3 s without a new event, or immediately when the message arrives. On by default, switched off with `app.typing-indicator` (env `TYPING_INDICATOR=false`).
 
 ---
 
@@ -443,7 +443,7 @@ Backend libs (Spring Boot 4 starters): WebMVC, Security, Data JPA, Validation, W
 Note: Spring Boot 4 uses Jackson 3, while `jjwt-jackson` uses Jackson 2. Test JWT creation and parsing early in the auth task; if it causes trouble, switch to `jjwt-gson`.
 Frontend libs (already installed): React Router, `@stomp/stompjs`. Plain CSS, mobile first, one breakpoint at 768 px (bottom nav on mobile, sidebar on desktop).
 
-Config through `application.yml` with env overrides (defaults work without any env file): `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (32+ bytes) → `app.jwt.secret`, `JWT_EXPIRATION_MINUTES` (1440) → `app.jwt.expiration-minutes`, `UPLOADS_DIR` (`./uploads`) → `app.uploads-dir`, `CORS_ORIGIN` (`http://localhost:5173`) → `app.cors-origin`, `ONLINE_STATUS` (false) → `app.online-status`, `PORT` (8080).
+Config through `application.yml` with env overrides (defaults work without any env file): `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (32+ bytes) → `app.jwt.secret`, `JWT_EXPIRATION_MINUTES` (1440) → `app.jwt.expiration-minutes`, `UPLOADS_DIR` (`./uploads`) → `app.uploads-dir`, `CORS_ORIGIN` (`http://localhost:5173`) → `app.cors-origin`, `ONLINE_STATUS` (true) → `app.online-status`, `TYPING_INDICATOR` (true) → `app.typing-indicator`, `PORT` (8080).
 
 The root `.env.example` is only a reference: Spring Boot does not read a `.env` file by itself. The frontend `.env` (copied from `frontend/.env.example`) is read by Vite.
 
@@ -486,7 +486,7 @@ After seeding, run the "every user gets at least 1 recommendation" check from th
 - Keep the API exactly like section 9. If you need to change it, update this file in the same PR.
 - Java: one package per feature, controllers thin, logic in services. DTOs for every response (never return entities, so no field leaks by accident).
 - Frontend: all API calls go through `api/client.ts`; all types in `types/api.ts`.
-- No bonus features yet (for example a habit tracker or streaks). If we add one, it goes behind a flag (`app.<name>`, false by default, e.g. `app.online-status` / `ONLINE_STATUS`) and must not change the default behavior.
+- Bonus features go behind a flag (`app.<name>`, e.g. `app.online-status` / `ONLINE_STATUS`) and must not change how the required features work. Online status and typing are on by default so reviewers see them; with the flag false the app behaves as if they were never added.
 
 ---
 

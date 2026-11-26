@@ -31,7 +31,9 @@ app:
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:1440}
   uploads-dir: ${UPLOADS_DIR:./uploads}
   cors-origin: ${CORS_ORIGIN:http://localhost:5173}
-  # bonus: online status (GET /users/{id}/presence + /user/queue/presence); off by default
-  online-status: ${ONLINE_STATUS:false}
-  # bonus: typing indicator (/app/typing -> /user/queue/typing); off by default
-  typing-indicator: ${TYPING_INDICATOR:false}
+  # bonus: online status (GET /users/{id}/presence + /user/queue/presence); on by default,
+  # ONLINE_STATUS=false switches it off
+  online-status: ${ONLINE_STATUS:true}
+  # bonus: typing indicator (/app/typing -> /user/queue/typing); on by default,
+  # TYPING_INDICATOR=false switches it off
+  typing-indicator: ${TYPING_INDICATOR:true}

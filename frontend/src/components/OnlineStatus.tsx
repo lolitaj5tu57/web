@@ -6,7 +6,7 @@ import type { Presence, UserId } from '../types/api'
 /**
  * Extra feature: a green dot when the user is online.
  * Starts from GET /users/{id}/presence, then follows /user/queue/presence live.
- * When the backend runs without ONLINE_STATUS=true that endpoint is a 404,
+ * When the backend runs with ONLINE_STATUS=false that endpoint is a 404,
  * so this shows nothing and the rest of the app works the same.
  */
 export function OnlineStatus({ userId }: { userId: UserId }) {

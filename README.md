@@ -111,23 +111,23 @@ cd backend
 
 Backend: <http://localhost:8080>
 
-**Optional: online status and typing indicators.** Both are off by
-default. To switch them on, start the backend with:
+**Online status and typing indicators** are on by default. To switch
+them off, start the backend with:
 
 **Windows (PowerShell):**
 
 ``` powershell
-$env:ONLINE_STATUS="true"; $env:TYPING_INDICATOR="true"; .\mvnw.cmd spring-boot:run
+$env:ONLINE_STATUS="false"; $env:TYPING_INDICATOR="false"; .\mvnw.cmd spring-boot:run
 ```
 
 **Linux/macOS:**
 
 ``` bash
-ONLINE_STATUS=true TYPING_INDICATOR=true ./mvnw spring-boot:run
+ONLINE_STATUS=false TYPING_INDICATOR=false ./mvnw spring-boot:run
 ```
 
 In PowerShell the variables stay set for that terminal; close it or run
-`Remove-Item Env:ONLINE_STATUS, Env:TYPING_INDICATOR` to switch them off again.
+`Remove-Item Env:ONLINE_STATUS, Env:TYPING_INDICATOR` to switch them on again.
 
 Flyway automatically applies pending migrations when the backend starts.
 Hibernate validates the mapped entities against the database schema;
@@ -259,7 +259,7 @@ across ten cities.
 2. **Complete your profile** in **My Profile**. Add your city, habits, preferred activities, chronotype, check-in styles and accountability tone. A bio, goal and picture are optional. A complete profile is required to use recommendations and connection requests.
 3. **Find accountability partners** in **Discover**. Browse up to ten compatible peers or mentors, view their profiles, then send a connection request or dismiss a recommendation.
 4. **Manage requests and connections** in **Requests** and **Connections**. Accept or dismiss incoming requests; mutual requests are accepted automatically. You can disconnect at any time.
-5. **Chat** with accepted connections. Messages update in real time, chat history is paginated, and opening a conversation marks messages as read. Online status and typing indicators are optional and disabled by default; see [Start the backend](#3-start-the-backend) to switch them on.
+5. **Chat** with accepted connections. Messages update in real time, chat history is paginated, and opening a conversation marks messages as read. Online status (on profiles and in chats) and a typing indicator are shown by default; see [Start the backend](#3-start-the-backend) to switch them off.
 
 ------------------------------------------------------------------------
 
@@ -425,9 +425,9 @@ Follow the full walkthrough, API examples and verification steps in
     maximum of 512 px and stored as PNG. JPG and PNG uploads are
     accepted, with a 5 MB limit.
 
-Online presence and typing indicators are supported but disabled by
-default. To enable them, set `ONLINE_STATUS=true` and
-`TYPING_INDICATOR=true` in the backend environment (commands in
+Online presence and typing indicators are on by default. To switch
+them off, set `ONLINE_STATUS=false` and `TYPING_INDICATOR=false` in the
+backend environment (commands in
 [Start the backend](#3-start-the-backend)).
 
 ------------------------------------------------------------------------

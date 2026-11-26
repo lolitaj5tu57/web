@@ -13,8 +13,8 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
-// the bonus switched off, so the app behaves as if it was never added. Set here, not left to
-// the default, so the test also passes when ONLINE_STATUS=true is set in the environment.
+// the bonus switched off, so the app behaves as if it was never added. It is on by default
+// (and ONLINE_STATUS may be set too), so the test switches it off itself.
 // DirtiesContext: this app is only used here, so close it (and its database connections) after.
 @SpringBootTest(properties = "app.online-status=false")
 @AutoConfigureMockMvc
