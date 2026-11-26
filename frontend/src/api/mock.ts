@@ -513,12 +513,22 @@ const REPLIES = [
   'Small steps. You got this!',
 ]
 
-// Mock only: the other person answers after a moment, so you can see messages arrive live.
+// Mock only: the other person "types" for a moment, then answers, so the 💬 indicator and
+// live messages can be seen with one browser.
 function replyLater(chat: MockChat, from: number): void {
+  const to = otherInChat(chat, from)
+  setTimeout(() => push(to, '/user/queue/typing', { chatId: chat.id, userId: from, typing: true }), 400)
   setTimeout(() => {
     if (!accessibleChat(from, chat.id)) return // disconnected in the meantime
     addMessage(chat, from, REPLIES[Math.floor(Math.random() * REPLIES.length)])
-  }, 1500)
+  }, 2500)
+}
+
+/** What the browser sends over the WebSocket (/app/...). The mock's people can't see it, so it's ignored. */
+export function mockSend(userId: number, destination: string, body: unknown): void {
+  void userId
+  void destination
+  void body
 }
 
 // ---------- Routes ----------

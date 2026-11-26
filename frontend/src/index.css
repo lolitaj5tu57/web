@@ -902,6 +902,26 @@ a {
   color: var(--muted);
 }
 
+.typing-indicator {
+  margin: 0;
+  align-self: flex-start;
+  font-size: 0.85rem;
+  color: var(--muted);
+  animation: typing-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes typing-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-indicator {
+    animation: none;
+  }
+}
+
 .chat-composer {
   display: flex;
   gap: 8px;
@@ -936,6 +956,27 @@ a {
 }
 
 /* ---------- Mobile: menu becomes a bottom tab bar ---------- */
+/* Between phone and wide desktop (tablets, small laptops) the full menu doesn't fit:
+   tighter spacing, and "Log out" shows only its icon (the button keeps its aria-label) */
+@media (min-width: 768px) and (max-width: 959px) {
+  .topbar-inner {
+    gap: 8px;
+  }
+
+  .nav {
+    gap: 0;
+  }
+
+  .nav-link {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .topbar .btn-ghost span {
+    display: none;
+  }
+}
+
 @media (max-width: 767px) {
   .nav {
     position: fixed;
