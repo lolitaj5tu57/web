@@ -35,7 +35,7 @@ export function ProfilePictureField({ name, pictureUrl, onChange }: Props) {
     setError(null)
     try {
       const summary = await meApi.uploadPicture(file)
-      onChange(summary.pictureUrl)
+      onChange(withVersion(summary.pictureUrl))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not upload the picture.')
     } finally {
@@ -86,4 +86,14 @@ export function ProfilePictureField({ name, pictureUrl, onChange }: Props) {
       </div>
     </div>
   )
+}
+
+/**
+ * The server link stays /users/{id}/picture after a change, so the Avatar would keep the old
+ * image. A ?v= makes it a new link and the new picture loads at once. Not for blob:/data:
+ * links (mock mode): those already change on every upload and break with anything added.
+ */
+function withVersion(pictureUrl: string | null): string | null {
+  if (!pictureUrl || /^(blob|data):/.test(pictureUrl)) return pictureUrl
+  return `${pictureUrl}?v=${Date.now()}`
 }
