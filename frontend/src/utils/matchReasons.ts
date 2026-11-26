@@ -19,7 +19,7 @@ export function matchReasons(me: Bio, them: Bio): string[] {
   return reasons
 }
 
-/** ['READING', 'RUNNING', 'GYM'] → "reading, running and gym" */
+/** ['JIGSAW_PUZZLES', 'ICE_SWIMMING', 'GYM'] → "jigsaw puzzles, ice swimming and gym" */
 function joinLabels(values: string[]): string {
   const words = values.map((value) => label(value).toLowerCase())
   return words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0]

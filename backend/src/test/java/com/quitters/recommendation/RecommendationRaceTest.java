@@ -34,8 +34,8 @@ class RecommendationRaceTest {
 
     @RepeatedTest(10)
     void twoTabsRefreshAtOnce() throws Exception {
-        long mia = user("mia", "DOOMSCROLLING,SNOOZE_BUTTON", "", "EARLY_BIRD");
-        long jonas = user("jonas", "PROCRASTINATION", "DOOMSCROLLING,SNOOZE_BUTTON", "EARLY_BIRD");
+        long mia = user("mia", "DOOMSCROLLING,COUCH_POTATOING", "", "EARLY_BIRD");
+        long jonas = user("jonas", "PROCRASTINATION", "DOOMSCROLLING,COUCH_POTATOING", "EARLY_BIRD");
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -61,7 +61,7 @@ class RecommendationRaceTest {
                 + " VALUES (?, 'x', ?) RETURNING id", Long.class, name + "@engine-race.test", name);
         jdbc.update("INSERT INTO bios (user_id, city_id, struggles, beaten, instead, chronotype,"
                         + " check_in_styles, tone) VALUES (?, (SELECT id FROM cities"
-                        + " WHERE name = 'Tallinn'), ?::text[], ?::text[], '{READING}', ?,"
+                        + " WHERE name = 'Tallinn'), ?::text[], ?::text[], '{JIGSAW_PUZZLES}', ?,"
                         + " '{DAILY_TEXTS}', 'GENTLE_CHEERLEADER')",
                 id, "{" + struggles + "}", "{" + beaten + "}", chronotype);
         // Keep this pair within range of each other and away from the demo profiles.

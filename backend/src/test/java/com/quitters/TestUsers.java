@@ -18,7 +18,7 @@ public final class TestUsers {
                 + " VALUES (?, 'x', ?) RETURNING id", Long.class, email, email.split("@")[0]);
         jdbc.update("INSERT INTO bios (user_id, city_id, struggles, beaten, instead, chronotype,"
                 + " check_in_styles, tone) VALUES (?, (SELECT id FROM cities WHERE name = 'Tallinn'),"
-                + " '{DOOMSCROLLING}', '{}', '{READING}', 'EARLY_BIRD', '{DAILY_TEXTS}',"
+                + " '{DOOMSCROLLING}', '{}', '{JIGSAW_PUZZLES}', 'EARLY_BIRD', '{DAILY_TEXTS}',"
                 + " 'EITHER_WORKS')", id);
         return id;
     }
