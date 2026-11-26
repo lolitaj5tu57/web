@@ -570,7 +570,9 @@ src/test/java/com/quitters/
 ```
 **Run the full backend test suite from `backend/` with PostgreSQL/PostGIS
 running:**
-
+The Spring application context tests connect to the configured
+PostgreSQL database, so start Docker Compose before running the full
+suite.
 Windows (PowerShell):
 ``` powershell
 .\mvnw.cmd test
@@ -591,10 +593,6 @@ Run the scoring test:
 ```powershell
 .\mvnw.cmd -Dtest=ScoringTest test
 ```
-
-The Spring application context tests connect to the configured
-PostgreSQL database, so start Docker Compose before running the full
-suite.
 ------------------------------------------------------------------------
 
 ## 📚 Project Documentation
