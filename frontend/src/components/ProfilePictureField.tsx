@@ -35,7 +35,9 @@ export function ProfilePictureField({ name, pictureUrl, onChange }: Props) {
     setError(null)
     try {
       const summary = await meApi.uploadPicture(file)
-      onChange(summary.pictureUrl)
+      // The link stays /users/{id}/picture after a change, so the Avatar would keep
+      // the old image. A ?v= makes it a new link and the new picture loads at once.
+      onChange(summary.pictureUrl ? `${summary.pictureUrl}?v=${Date.now()}` : null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not upload the picture.')
     } finally {
