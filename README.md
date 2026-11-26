@@ -568,11 +568,13 @@ src/test/java/com/quitters/
 ├── QuittersApplicationTests.java
 └── TestUsers.java
 ```
-**Run the full backend test suite from `backend/` with PostgreSQL/PostGIS
-running:**
 The Spring application context tests connect to the configured
 PostgreSQL database, so start Docker Compose before running the full
 suite.
+
+**Run the full backend test suite from `backend/` with PostgreSQL/PostGIS
+running:**
+
 Windows (PowerShell):
 ``` powershell
 .\mvnw.cmd test
