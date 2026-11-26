@@ -25,16 +25,16 @@ Everything below is a decision the whole team builds on before starting the task
 
 ## 1. Product
 
-**QUITTERS** connects people who want to break a bad habit (doomscrolling, snooze button, takeout every night...). You match with:
+**QUITTERS** connects people who want to break a bad habit (doomscrolling, couch potatoing, fridge staring...). You match with:
 - a **peer** who fights the same habit (accountability buddy), or
 - a **mentor** who already beat the habit you are struggling with,
-- and ideally someone who wants to do the same thing **instead** (read, run, co-work...).
+- and ideally someone who wants to do the same thing **instead** (jigsaw puzzles, ice swimming, karaoke...).
 
 Why this theme:
 - Every data point is a fixed list, so matching is easy to explain and defend.
 - "Looking for" has a natural Mars/Venus pair: what I **need** (my struggles) meets what someone else **offers** (habits they beat).
 - Chat is the heart of the app (check-ins), so the chat requirement fits naturally.
-- Location has a real reason: meet up to co-work in a café or train together.
+- Location has a real reason: meet up for karaoke or hit the gym together.
 
 **Scope:** the brief asks for matching, connections and chat. No habit tracker, streaks or reminders. If we want one, it is a bonus behind a flag (section 13).
 
@@ -65,10 +65,10 @@ The brief separates **profile** ("about me" info, `/users/{id}/profile`) from **
 All values come from **fixed lists** shown as chips or dropdowns. This avoids the "rock" vs "rock music" problem that free text matching has.
 
 **Habit list** (used by `struggles` and `beaten`):
-`DOOMSCROLLING`, `PROCRASTINATION`, `REVENGE_BEDTIME`, `BINGE_WATCHING`, `GAMING_MARATHONS`, `PHONE_CHECKING`, `IMPULSE_SHOPPING`, `SNOOZE_BUTTON`, `SUGAR_SNACKING`, `OVERTHINKING`, `UNFINISHED_PROJECTS`, `TAKEOUT_EVERY_NIGHT`
+`DOOMSCROLLING`, `BINGE_WATCHING`, `IMPULSE_SHOPPING`, `SUGAR_SNACKING`, `GAMING_MARATHONS`, `PROCRASTINATION`, `COFFEE_OVERLOAD`, `TAB_HOARDING`, `FRIDGE_STARING`, `SINK_JENGA`, `COUCH_POTATOING`, `NAIL_BITING`
 
 **Instead list:**
-`READING`, `RUNNING`, `GYM`, `COOKING`, `LEARNING_A_LANGUAGE`, `DRAWING`, `MUSIC`, `BOARD_GAMES`, `HIKING`, `JOURNALING`, `SIDE_PROJECT`, `EARLY_MORNINGS`, `MEDITATION`, `CO_WORKING`
+`SCUBA_DIVING`, `HOT_YOGA`, `ORIGAMI`, `AIR_GUITAR`, `GYM`, `ICE_SWIMMING`, `BEEKEEPING`, `KARAOKE`, `SMOKE_SAUNA`, `BONSAI`, `MEDITATION`, `JIGSAW_PUZZLES`, `KNITTING`, `LEGO_BUILDING`
 
 | # | Field | UI label | Type | Options |
 |---|---|---|---|---|
@@ -84,7 +84,7 @@ That is **6 biographical data points** (brief minimum is 5) plus location.
 
 `beaten` is optional so newcomers are not forced to claim something. It is what makes someone a mentor.
 
-Display labels (e.g. `REVENGE_BEDTIME` → "Revenge bedtime") live only in the frontend, in one shared file.
+Display labels (e.g. `COUCH_POTATOING` → "Couch potatoing") live only in the frontend, in one shared file.
 
 ### 2.4 When is a profile "complete"?
 
@@ -121,7 +121,7 @@ If neither is true they have nothing to help each other with, so they are never 
 
 ### 4.1 Base requirement: city list
 
-Every user picks one city. Matches only happen **within the same city**.
+Every user picks one city. This was the first location rule: matches only within the **same city**. Since the proximity extra (4.2, PR #30) the city centre is the default location and matching uses the radius instead; the city is still required and shown.
 
 Cities (each stored with its centre coordinates, needed for 4.2):
 
@@ -148,7 +148,7 @@ Cities (each stored with its centre coordinates, needed for 4.2):
 - When proximity is active, it **replaces** the same-city rule (brief: "instead of a simple list"). City is still required and still shown.
 - Coordinates and radius are **private**: never returned for other users.
 
-Build order: implement 4.1 first (same city), switch to 4.2 when the extra is done.
+Build order: 4.1 first (same city), then 4.2. **Done in PR #30: 4.2 is live and has replaced the same-city rule.**
 
 ---
 
@@ -160,7 +160,7 @@ A candidate must pass **all** of these:
 
 1. Not me.
 2. Profile complete.
-3. Location: same city (4.1) or within radius (4.2).
+3. Location: within the mutual radius (4.2). Before the extra this was same city (4.1).
 4. Mentor link or peer link (section 3).
 5. No dismissal **in either direction** (if either user dismissed the other, neither sees the other again).
 6. No pending request and no connection **in either direction** (they already appear in Requests / Connections).
@@ -206,11 +206,11 @@ All in Tallinn.
 
 | | Struggles | Beaten | Instead | Chronotype | Check-in | Tone |
 |---|---|---|---|---|---|---|
-| **Mia** | Doomscrolling, Snooze button | | Reading, Running | Early bird | Daily texts | Gentle |
-| **Jonas** | Procrastination | Doomscrolling, Snooze button | Reading, Co-working | Early bird | Daily texts, Weekly call | Strict |
-| **Sara** | Doomscrolling, Sugar/snacking | | Reading, Running, Cooking | Flexible | Daily texts | Gentle |
-| **Lena** | Snooze button, Procrastination, Overthinking | | Gym | Night owl | Weekly call | Strict |
-| **Tom** | Gaming marathons | Takeout every night | Gym | Night owl | Weekly call | Strict |
+| **Mia** | Doomscrolling, Couch potatoing | | Jigsaw puzzles, Ice swimming | Early bird | Daily texts | Gentle |
+| **Jonas** | Procrastination | Doomscrolling, Couch potatoing | Jigsaw puzzles, Lego building | Early bird | Daily texts, Weekly call | Strict |
+| **Sara** | Doomscrolling, Sugar snacking | | Jigsaw puzzles, Ice swimming, Knitting | Flexible | Daily texts | Gentle |
+| **Lena** | Couch potatoing, Procrastination, Coffee overload | | Gym | Night owl | Weekly call | Strict |
+| **Tom** | Gaming marathons | Fridge staring | Gym | Night owl | Weekly call | Strict |
 
 **Mentor match: Mia + Jonas = 58.5 → recommended**
 
@@ -218,7 +218,7 @@ All in Tallinn.
 |---|---|---|
 | Mentor | Mia's 2 struggles are both beaten by Jonas: 2/2 = 1 | 35 |
 | Shared struggle | none | 0 |
-| Instead | Reading: 1 / min(2,2) = 0.5 | 12.5 |
+| Instead | Jigsaw puzzles: 1 / min(2,2) = 0.5 | 12.5 |
 | Chronotype | both early birds | 6 |
 | Check-in | Daily texts: 1 / min(1,2) = 1 | 5 |
 | Tone | gentle vs strict | 0 |
@@ -229,16 +229,16 @@ All in Tallinn.
 |---|---|---|
 | Mentor | nobody has beaten anything | 0 |
 | Shared struggle | Doomscrolling: 1 / min(2,2) = 0.5 | 12.5 |
-| Instead | Reading, Running: 2 / min(2,3) = 1 | 25 |
+| Instead | Jigsaw puzzles, Ice swimming: 2 / min(2,3) = 1 | 25 |
 | Chronotype | Sara is flexible | 6 |
 | Check-in | Daily texts | 5 |
 | Tone | both gentle | 4 |
 
-**Weak match: Mia + Lena = 12.5 → not recommended.** They pass the hard filters (both struggle with Snooze button), but share nothing else: different "instead", early bird vs night owl, different check-in and tone. Shows that `MIN_SCORE` works.
+**Weak match: Mia + Lena = 12.5 → not recommended.** They pass the hard filters (both struggle with Couch potatoing), but share nothing else: different "instead", early bird vs night owl, different check-in and tone. Shows that `MIN_SCORE` works.
 
 **No link: Mia + Tom → removed by hard filter 4.** No shared struggle, and neither beat what the other struggles with.
 
-**Too far: Erik** has the same bio as Jonas but lives in Tartu → not recommended to Mia (location filter).
+**Too far: Erik** has the same bio as Jonas but lives in Tartu, about 160 km away → not recommended to Mia (location filter, default radius 25 km).
 
 ---
 
@@ -465,7 +465,7 @@ Pictures: validated by actually decoding the image (not by file extension), resi
 - Seeding only runs when the `users` table is empty (no duplicates on restart).
 - N is the **total**, showcase users included (`--seed=10` = 6 showcase + 4 random).
 - Seeded users are always **complete** profiles, spread over the cities (about half in Tallinn so demos have enough matches).
-- Accounts: `user1@quitters.test` ... `userN@quitters.test`, all with password `Password123!` (documented in README).
+- Accounts: the showcase users by name (below), then `user7@quitters.test` ... `user12@quitters.test`, the proximity demo accounts `near@`, `mutual@`, `far@` and `farbuddy@quitters.test` (with 16 or more users, see proximity-demo.md), then `user17@quitters.test` onward. All use password `Password123!` (documented in README).
 - A fixed set of **showcase users** is always created first, so the reviewer can see each rule:
   - `mia@quitters.test` + `jonas@quitters.test`: mentor match (example in 5.5)
   - `sara@quitters.test`: peer match with Mia

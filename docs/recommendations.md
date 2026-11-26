@@ -7,7 +7,8 @@ implementation and the proof.
 
 ## In one paragraph
 
-Every time Discover opens, the backend takes everyone in my city, drops anyone who can't be a
+Every time Discover opens, the backend takes everyone within reach (inside both people's
+distance limits), drops anyone who can't be a
 match (hard filters), scores the rest from 0 to 100 on six bio fields, drops weak matches
 (under 40), and returns the 10 best as ids. The same list is saved in the `recommendations`
 table, because that table is what decides whose profile I may open and who I may send a
@@ -32,7 +33,10 @@ All paths are under `backend/src/main/java/com/quitters/`.
 
 1. **Lock Mia's user row** (`SELECT … FOR UPDATE`), so two tabs refreshing at once take turns.
 2. **Mia must be complete**, otherwise `403 PROFILE_INCOMPLETE` and the page sends her to Edit profile.
-3. **Same city**: one query loads the bios in Mia's city. Nobody else is even looked at.
+3. **Within reach**: one PostGIS query (`BioRepository.findWithinMutualRadius`) loads the bios
+   of people whose distance to Mia is at most the smaller of their two radii. Each person's
+   position is their shared GPS point, or else their city centre; the radius is 25 km unless
+   they changed it. Nobody else is even looked at.
 4. **Exclude** Mia herself, anyone with a dismissal with her (either direction), and anyone
    with a pending request or a connection with her (either direction). Those people are
    already in Requests or Connections.
@@ -67,7 +71,7 @@ check-in style is one of Jonas's (5). Different tones (0). The other worked exam
 
 **Why compute live instead of in a nightly job?**
 The list is right the moment someone changes their bio, there is nothing to schedule, and with
-the city filter the candidate set is small (about 15 ms per request with 120 seeded users).
+the distance filter the candidate set is small (about 8 ms per request with 120 seeded users).
 
 **Why save the list if it's computed live anyway?**
 The brief only lets me see someone's profile if they were recommended to me. Saving my list
@@ -83,15 +87,15 @@ If both my "instead" activities are among your three, that is a full match for m
 by the longer list would punish people for filling in more.
 
 **Why a minimum of 40?**
-Passing the filters only proves *some* habit link. Lena shares just the snooze button with
+Passing the filters only proves *some* habit link. Lena shares just couch potatoing with
 Mia: linked, but 12.5 points, and showing her would fill Discover with poor matches. 40 needs
 a real link, such as a mentor for most of my struggles or a shared struggle plus shared
 activities. It is one constant, so it is easy to tune.
 
 **Why is location a filter and not part of the score?**
 The brief says a match that is impractically far away is not a suitable match at all, so no
-score can make up for it. The base rule is the same city; the proximity radius (an extra)
-plugs into the same step.
+score can make up for it. The first version used the same city; the proximity extra (PR #30)
+replaced that with the mutual radius in the same step, so nothing else in the engine changed.
 
 **Why leave out people I already asked or am connected to?**
 They are already in Requests or Connections; showing them in Discover again would be a repeat
@@ -116,7 +120,8 @@ state could save it after a dismissal and bring the person back. `Recommendation
 **A stored row is not trusted on its own (PR #27).** My saved list only changes when I open
 Discover. If Jonas moves to Tartu in the meantime, or changes his bio so we no longer match,
 the old row must not keep his profile open. `RecommendationCheck` re-checks the pair on every
-profile read and every request: both complete, same city, still linked, score at least 40.
+profile read and every request: both complete, still within the mutual radius, still linked,
+score at least 40.
 It uses the same `Scoring.matches` as the engine, so the two cannot drift apart. Only the
 top-10 cut is not re-checked; that changes when I refresh.
 
@@ -138,16 +143,18 @@ Log in on the frontend as `mia@quitters.test` (password `Password123!`) and open
 | Sara | peer match | recommended, 52.5 |
 | Lena | weak match is dropped | not shown (12.5 is under 40) |
 | Tom | no habit link | not shown |
-| Erik | city filter | not shown: same bio as Jonas, but in Tartu |
+| Erik | location filter | not shown: same bio as Jonas, but in Tartu, about 160 km away |
 
 Mia's full list after seeding (`user7` to `user12` are generated twins of the showcase users,
 so `user7` has exactly Mia's bio):
 
-| | user7 | Jonas | user8 | Sara | user9 | user13 | user14 |
-|---|---|---|---|---|---|---|---|
-| Score | 65 | 58.5 | 58.5 | 52.5 | 52.5 | 51.5 | 51.5 |
+| | user7 | Jonas | user8 | near | Sara | user9 | user37 | user38 |
+|---|---|---|---|---|---|---|---|---|
+| Score | 65 | 58.5 | 58.5 | 58.5 | 52.5 | 52.5 | 45 | 45 |
 
-Jonas and `user8` tie at 58.5 and Jonas comes first because his id is lower.
+Jonas, `user8` and `near` tie at 58.5 and come in id order. `near` is a proximity demo
+account: Jonas's bio and Tartu as city, but a GPS point 8 km from Tallinn centre, so it shows
+that location beats the city name ([proximity-demo.md](proximity-demo.md)).
 
 To show the stored scores in the database:
 
@@ -162,14 +169,14 @@ Then, still as Mia:
 
 ## Numbers at seed size
 
-With the default 120 users (58 of them in Tallinn), each user opening Discover once:
+With the default 120 users (57 of them in Tallinn), each user opening Discover once:
 
 | | |
 |---|---|
 | Users with at least one recommendation | 120 of 120 |
-| Users with a full list of 10 | 48 |
-| Shortest list | 1 (24 users, all outside Tallinn, where fewer people live) |
-| `GET /recommendations` time | median 15 ms, 90% under 23 ms, slowest 105 ms |
+| Users with a full list of 10 | 41 |
+| Shortest list | 1 (29 users, mostly in the smaller towns, where fewer people live within 25 km) |
+| `GET /recommendations` time | median 8 ms, 90% under 15 ms, slowest 19 ms |
 
 `SeedRecommendationIntegrationTest` runs the real seed and the real engine and checks that
 every seeded user gets at least one recommendation and never more than 10, and that Mia gets
@@ -180,7 +187,7 @@ Jonas and Sara but not Lena, Tom or Erik.
 | Test | What it shows |
 |---|---|
 | `ScoringTest` | The decisions.md 5.5 numbers exactly (58.5, 52.5, 12.5, no link); symmetry for every pair; `FLEXIBLE` and `EITHER_WORKS` match anything. No database. |
-| `RecommendationControllerTest` | The real endpoint with the showcase users: Mia gets Jonas then Sara; every filter (incomplete, dismissed, requested, connected, other city); at most 10 with ties by lower id; the stored list opens profiles and requests; dismiss works both ways. With PR #27: moving city, breaking the match or leaving a profile incomplete ends access at once. |
+| `RecommendationControllerTest` | The real endpoint with the showcase users: Mia gets Jonas then Sara; every filter (incomplete, dismissed, requested, connected, too far away); at most 10 with ties by lower id; the stored list opens profiles and requests; dismiss works both ways. With PR #27: moving city, breaking the match or leaving a profile incomplete ends access at once. |
 | `RecommendationRaceTest` | Two tabs refresh at once, 10 runs: no error, one stored list. |
 | `DismissRaceTest` | A dismissal during the other user's refresh, during my own refresh, and while the other user sends a request: the person never comes back. |
 | `SeedRecommendationIntegrationTest` | Every seeded user gets 1 to 10 recommendations; the showcase pairs behave as above. |

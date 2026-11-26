@@ -9,7 +9,7 @@ Boot](https://img.shields.io/badge/Framework-Spring%20Boot%204-brightgreen)
 
 **QUITTERS** is a match-me application that connects people who want to
 break everyday bad habits --- such as doomscrolling, procrastination or
-revenge bedtime --- with peers who share the same struggle and mentors
+couch potatoing --- with peers who share the same struggle and mentors
 who have already overcome it.
 
 The app helps people find an accountability partner, build healthier
@@ -60,7 +60,7 @@ routines together and stay connected through private chat.
 ## 📋 Requirements
 
 -   Java 25+
--   Node.js 20+
+-   Node.js 20.19+ or 22.12+ (required by Vite 8)
 -   npm
 -   Docker Desktop (or Docker Engine with Compose)
 
@@ -110,6 +110,24 @@ cd backend
 ```
 
 Backend: <http://localhost:8080>
+
+**Optional: online status and typing indicators.** Both are off by
+default. To switch them on, start the backend with:
+
+**Windows (PowerShell):**
+
+``` powershell
+$env:ONLINE_STATUS="true"; $env:TYPING_INDICATOR="true"; .\mvnw.cmd spring-boot:run
+```
+
+**Linux/macOS:**
+
+``` bash
+ONLINE_STATUS=true TYPING_INDICATOR=true ./mvnw spring-boot:run
+```
+
+In PowerShell the variables stay set for that terminal; close it or run
+`Remove-Item Env:ONLINE_STATUS, Env:TYPING_INDICATOR` to switch them off again.
 
 Flyway automatically applies pending migrations when the backend starts.
 Hibernate validates the mapped entities against the database schema;
@@ -223,11 +241,15 @@ All demo accounts use the password `Password123!`.
 | `sara@quitters.test` | Peer match with Mia |
 | `lena@quitters.test` | Linked but weak match, below the score threshold |
 | `tom@quitters.test` | No mentor or peer habit link with Mia |
-| `erik@quitters.test` | Location filtering: same bio as Jonas, different city |
+| `erik@quitters.test` | Location filtering: same bio as Jonas, but in Tartu, outside Mia's radius |
 
-Additional generated accounts use `user7@quitters.test` through
-`userN@quitters.test`. Seed profiles are complete, have no pictures and
-use repeatable data across ten cities.
+Additional generated accounts are `user7@quitters.test` to
+`user12@quitters.test`, then `user17@quitters.test` onward. With 16 or
+more users, accounts 13 to 16 are the proximity demo accounts
+`near@quitters.test`, `mutual@quitters.test`, `far@quitters.test` and
+`farbuddy@quitters.test` (see [`docs/proximity-demo.md`](docs/proximity-demo.md)).
+Seed profiles are complete, have no pictures and use repeatable data
+across ten cities.
 
 ------------------------------------------------------------------------
 
@@ -237,7 +259,7 @@ use repeatable data across ten cities.
 2. **Complete your profile** in **My Profile**. Add your city, habits, preferred activities, chronotype, check-in styles and accountability tone. A bio, goal and picture are optional. A complete profile is required to use recommendations and connection requests.
 3. **Find accountability partners** in **Discover**. Browse up to ten compatible peers or mentors, view their profiles, then send a connection request or dismiss a recommendation.
 4. **Manage requests and connections** in **Requests** and **Connections**. Accept or dismiss incoming requests; mutual requests are accepted automatically. You can disconnect at any time.
-5. **Chat** with accepted connections. Messages update in real time, chat history is paginated, and opening a conversation marks messages as read. Online status and typing indicators are optional and disabled by default; enable them with `ONLINE_STATUS=true` and `TYPING_INDICATOR=true`.
+5. **Chat** with accepted connections. Messages update in real time, chat history is paginated, and opening a conversation marks messages as read. Online status and typing indicators are optional and disabled by default; see [Start the backend](#3-start-the-backend) to switch them on.
 
 ------------------------------------------------------------------------
 
@@ -290,7 +312,7 @@ compatible with either option.
 | Mia + Sara | 52.5 | Peer match |
 | Mia + Lena | 12.5 | Weak match; below the 40-point minimum |
 | Mia + Tom | No match | No mentor or peer habit link |
-| Mia + Erik | No match | Outside Mia's location radius in the proximity demo |
+| Mia + Erik | No match | Outside Mia's location radius (Tartu is about 160 km away) |
 
 For the implementation details, scoring calculations, race-condition
 handling and test evidence, see
@@ -405,7 +427,8 @@ Follow the full walkthrough, API examples and verification steps in
 
 Online presence and typing indicators are supported but disabled by
 default. To enable them, set `ONLINE_STATUS=true` and
-`TYPING_INDICATOR=true` in the backend environment.
+`TYPING_INDICATOR=true` in the backend environment (commands in
+[Start the backend](#3-start-the-backend)).
 
 ------------------------------------------------------------------------
 
@@ -475,6 +498,11 @@ Real-time user destinations include:
 | `/user/queue/typing` | Deliver typing state |
 | `/user/queue/presence` | Deliver online/offline changes |
 
+Clients send typing state to `/app/typing`: `{"chatId": 5}` while
+typing and `{"chatId": 5, "typing": false}` when they stop. It is
+delivered only to the other participant of that chat; the sender comes
+from the socket's login, never from the message.
+
 ------------------------------------------------------------------------
 
 ## 🧱 Architecture and Project Structure
@@ -497,6 +525,7 @@ web/
 │       │   ├── java/com/quitters/
 │       │   │   ├── auth/
 │       │   │   ├── user/
+│       │   │   ├── profile/
 │       │   │   ├── bio/
 │       │   │   ├── picture/
 │       │   │   ├── location/
@@ -506,6 +535,7 @@ web/
 │       │   │   ├── chat/
 │       │   │   ├── realtime/
 │       │   │   ├── seed/
+│       │   │   ├── exception/
 │       │   │   └── config/
 │       │   └── resources/
 │       │       ├── application.yml
@@ -526,8 +556,8 @@ web/
 ### Main backend areas
 
 -   `auth/` --- registration, login, JWT creation and authentication.
--   `user/`, `bio/`, `picture/` --- user details, profile and bio
-    management, profile pictures.
+-   `user/`, `profile/`, `bio/`, `picture/` --- user details, profile
+    and bio management, profile pictures.
 -   `location/` --- city data and private location preferences.
 -   `recommendation/` --- candidate filtering, compatibility scoring,
     recommendations and dismissals.
@@ -539,6 +569,10 @@ web/
 -   `realtime/` --- WebSocket/STOMP configuration, authentication,
     presence and typing events.
 -   `seed/` --- repeatable demo-data generation.
+-   `exception/` --- shared error handling: every error becomes the
+    same JSON shape with an error code and message.
+-   `config/` --- security rules (which routes are open, where the JWT
+    filter from `auth/` runs), CORS and application settings.
 
 ------------------------------------------------------------------------
 
