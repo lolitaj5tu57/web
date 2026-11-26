@@ -50,7 +50,7 @@ export const usersApi = {
   summary: (id: UserId) => request<UserSummary>('GET', `/users/${id}`),
   profile: (id: UserId) => request<Profile>('GET', `/users/${id}/profile`),
   bio: (id: UserId) => request<Bio>('GET', `/users/${id}/bio`),
-  /** Extra: 404 when the backend runs without ONLINE_STATUS=true. */
+  /** Extra: 404 when the backend runs with ONLINE_STATUS=false. */
   presence: (id: UserId) => request<Presence>('GET', `/users/${id}/presence`),
 }
 

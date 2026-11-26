@@ -124,7 +124,7 @@ export interface TypingEvent {
   typing: boolean
 }
 
-// ---- Online status (extra, off unless the backend runs with ONLINE_STATUS=true) ----
+// ---- Online status (extra, on unless the backend runs with ONLINE_STATUS=false) ----
 export interface Presence {
   id: UserId
   online: boolean
